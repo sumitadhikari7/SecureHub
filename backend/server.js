@@ -13,6 +13,7 @@ const http = require('http');
 const { Server } = require('socket.io');   
 
 const authRouter = require('./auth');
+const { parseMoney } = require('./amounts');
 const { establishSession, endSession } = require('./sessionLifecycle');
 const { scoreBid, computeFeatures, MODEL } = require('./fraudDetection');
 const { categories, conditions } = require('../shared/auctionOptions.json');
@@ -461,11 +462,14 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
 
   const { id } = req.params;
   const bidderId = req.session.userId;
-  const bidAmount = Number(req.body.amount);
-
-  const client = await pool.connect();
+  const bidAmount = parseMoney(req.body?.amount);
+  if (bidAmount === null || bidAmount <= 0) {
+    return res.status(400).json({ error: "Enter a positive bid with at most two decimal places." });
+  }
+  let client;
 
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
 
     const auctionResult = await client.query(
@@ -502,8 +506,14 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     // this happens before the balance check below so a user re-topping their
     // own leading bid sees their previously-held amount as available again.
     const topBidResult = await client.query(
-      `SELECT bidder_id, bid_amount FROM bids WHERE auction_id = $1 ORDER BY bid_amount DESC LIMIT 1 FOR UPDATE`,
+      `SELECT bidder_id, bid_amount FROM bids WHERE auction_id = $1 ORDER BY bid_amount DESC, bid_id DESC LIMIT 1 FOR UPDATE`,
       [id]
+    );
+
+    const previousBidderId = topBidResult.rows[0]?.bidder_id ?? bidderId;
+    await client.query(
+      'SELECT user_id FROM users WHERE user_id = ANY($1::int[]) ORDER BY user_id FOR UPDATE',
+      [[bidderId, previousBidderId]]
     );
 
     if (topBidResult.rows.length > 0) {
@@ -542,17 +552,22 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
 
     const bidResult = await client.query(
       `INSERT INTO bids (auction_id, bidder_id, bid_amount, bid_time)
-       VALUES ($1, $2, $3, clock_timestamp()) RETURNING bid_id`,
+       VALUES ($1, $2, $3, clock_timestamp())
+       RETURNING bid_id, auction_id, bidder_id, bid_amount,
+                 to_char(bid_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS accepted_at`,
       [id, bidderId, bidAmount]
     );
 
+    const acceptedBid = bidResult.rows[0];
+    if (bidLedgerConfig) await enqueueBidAnchor(client, acceptedBid, bidLedgerConfig);
+
     await client.query(
       `UPDATE auctions SET current_price = $1 WHERE auction_id = $2`,
-      [bidAmount, id]
+      [acceptedBid.bid_amount, id]
     );
 
     const historyResult = await client.query(
-      `SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name, COUNT(*) OVER ()::int AS bid_count
+      `SELECT b.bid_id, b.bid_amount, b.bid_time, u.full_name AS bidder_name, COUNT(*) OVER ()::int AS bid_count
        FROM bids b
        JOIN users u ON u.user_id = b.bidder_id
        WHERE b.auction_id = $1
@@ -565,13 +580,13 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     const io = req.app.get('io');
     io.to(`auction:${id}`).emit('bidUpdate', {
       auction_id: Number(id),
-      current_price: bidAmount,
+      current_price: Number(acceptedBid.bid_amount),
       bidder_id: bidderId,
       highest_bidder: bidderResult.rows[0].full_name,
-      highest_bid: bidAmount,
+      highest_bid: Number(acceptedBid.bid_amount),
       bid_count: historyResult.rows[0].bid_count,
-      recent_bids: historyResult.rows.map(({ bid_amount, bid_time, bidder_name }) => ({
-        bid_amount, bid_time, bidder_name,
+      recent_bids: historyResult.rows.map(({ bid_id, bid_amount, bid_time, bidder_name }) => ({
+        bid_id, bid_amount, bid_time, bidder_name,
       })),
     });
 
@@ -581,15 +596,15 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     evaluateBid(io, {
       auctionId: Number(id),
       bidderId,
-      bidId: bidResult.rows[0].bid_id,
+      bidId: acceptedBid.bid_id,
     }).catch((error) => console.error("Fraud scoring failed:", error));
 
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error(err);
     res.status(500).json({ error: err.message });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
@@ -1036,9 +1051,10 @@ app.post('/api/user/collateral-request', async (req, res) => {
     return res.status(401).json({ message: "Unauthorized 🛑" });
   }
 
-  const { amount, transactionId } = req.body;
+  const amount = parseMoney(req.body?.amount);
+  const transactionId = typeof req.body?.transactionId === 'string' ? req.body.transactionId.trim() : '';
 
-  if (!amount || !transactionId) {
+  if (amount === null || amount <= 0 || !transactionId || transactionId.length > 100) {
     return res.status(400).json({ message: "Amount and Transaction ID are required! ⚠️" });
   }
 
@@ -1143,13 +1159,14 @@ app.post('/api/admin/collateral-requests/:id/approve', async (req, res) => {
   }
 
   const { id } = req.params;
-  const client = await pool.connect();
+  let client;
 
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
 
     const requestResult = await client.query(
-      `SELECT request_id, user_id, amount, status
+      `SELECT request_id, user_id, amount, status, transaction_id
        FROM collateral_requests
        WHERE request_id = $1
        FOR UPDATE`,
@@ -1166,6 +1183,22 @@ app.post('/api/admin/collateral-requests/:id/approve', async (req, res) => {
     if (request.status !== "pending") {
       await client.query("ROLLBACK");
       return res.status(400).json({ message: `This request has already been ${request.status}.` });
+    }
+
+    // Serialize approvals for a payment reference even when there are multiple requests.
+    const transactionId = request.transaction_id.trim();
+    if (!transactionId) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "Invalid transaction ID" });
+    }
+    await client.query("SELECT pg_advisory_xact_lock(628513, hashtext($1))", [transactionId]);
+    const existingCredit = await client.query(
+      "SELECT 1 FROM collateral_requests WHERE trim(transaction_id) = $1 AND status = 'approved' LIMIT 1",
+      [transactionId]
+    );
+    if (existingCredit.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ message: "This transaction has already been credited" });
     }
 
     const userId = request.user_id;
@@ -1217,11 +1250,11 @@ app.post('/api/admin/collateral-requests/:id/approve', async (req, res) => {
       newBalance
     });
   } catch (err) {
-    await client.query("ROLLBACK");
+    if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Approve collateral error:", err);
     res.status(500).json({ message: "Failed to approve collateral request" });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
