@@ -1,40 +1,47 @@
-import { Navigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import { API_BASE } from "../config.js";
 
-function ProtectedRoute({ children }) {
-  const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+export default function ProtectedRoute({ children }) {
+  const location = useLocation();
+  const [session, setSession] = useState("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/me", { 
-      method: "GET",
+    const controller = new AbortController();
+    fetch(`${API_BASE}/api/me`, {
       credentials: "include",
+      signal: controller.signal,
     })
-      .then(async (res) => {
-        const data = await res.json();
-        console.log("AUTH DEBUG - Status:", res.status, "Data:", data);
-        
-        if (res.status === 200) {
-          setIsAuthenticated(true);
-        } else {
-          setIsAuthenticated(false);
-        }
-        setLoading(false);
+      .then((response) => {
+        if (response.status === 401) return "signed-out";
+        if (!response.ok) throw new Error("Session check failed");
+        return "signed-in";
       })
-      .catch((err) => {
-        console.error("AUTH ERROR:", err);
-        setIsAuthenticated(false);
-        setLoading(false);
+      .then((status) => setSession(status))
+      .catch((error) => {
+        if (error.name !== "AbortError") setSession("unavailable");
       });
-  }, []);
+    return () => controller.abort();
+  }, [attempt]);
 
-  if (loading) {
-    return <div>Loading session...</div>;
+  if (session === "loading") return <p role="status">Checking your session…</p>;
+
+  if (session === "unavailable") {
+    return (
+      <div className="session-notice" role="alert">
+        <p>Could not check your session. Please try again.</p>
+        <button type="button" onClick={() => {
+          setSession("loading");
+          setAttempt((count) => count + 1);
+        }}>Try again</button>
+      </div>
+    );
   }
 
-  // If NOT authenticated, go to "/" (Login)
-  // If authenticated, show the child component (Dashboard, etc.)
-  return isAuthenticated ? children : <Navigate to="/" replace />;
-}
+  if (session === "signed-out") {
+    return <Navigate to="/login" replace state={{ returnTo: location }} />;
+  }
 
-export default ProtectedRoute;
+  return children;
+}

@@ -1,12 +1,15 @@
+import { API_BASE } from "../config.js";
 import './Authentication.css';
 import { useState } from "react";
-import { useNavigate } from "react-router-dom"; 
+import { useLocation, useNavigate } from "react-router-dom";
+import { socket } from "../socket";
 import toast, { Toaster } from "react-hot-toast";
 
 function Authentication() {
   const [isLogin, setIsLogin] = useState(true);
   const [step, setStep] = useState(1); // 1 = Input Form, 2 = OTP Screen
-  const navigate = useNavigate(); 
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -42,7 +45,7 @@ function Authentication() {
     e.preventDefault();
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const response = await fetch(`${API_BASE}/api/auth/login`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -71,7 +74,7 @@ function Authentication() {
     e.preventDefault();
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/verify-otp', {
+      const response = await fetch(`${API_BASE}/api/auth/verify-otp`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -83,17 +86,26 @@ function Authentication() {
 
       const data = await response.json();
 
-      if (response.ok) {
-        toast.success("Access Granted! Welcome to SecureHub. 🔓");
-
-        localStorage.setItem("userId", String(data.user.user_id));
-        localStorage.setItem("userName", data.user.full_name);
-        localStorage.setItem("userEmail", data.user.email);
-
-        navigate("/dashboard");
-      } else {
+      if (!response.ok) {
         toast.error(data.message || "Invalid OTP code entered.");
+        return;
       }
+
+      const session = await fetch(`${API_BASE}/api/me`, { credentials: "include" });
+      if (!session.ok) {
+        setStep(1);
+        toast.error(session.status === 401
+          ? "Your browser did not retain the sign-in session. Check your cookie settings and sign in again."
+          : "Could not verify your sign-in session. Please try again.");
+        return;
+      }
+
+      socket.disconnect().connect();
+      toast.success("Signed in");
+      const returnTo = location.state?.returnTo;
+      const safePath = typeof returnTo?.pathname === "string" &&
+        returnTo.pathname.startsWith("/") && !returnTo.pathname.startsWith("//");
+      navigate(safePath ? returnTo : "/dashboard", { replace: true });
     } catch (error) {
       console.error("Login Step 2 Network Error:", error);
       toast.error("Verification server link down.");
@@ -115,7 +127,7 @@ function Authentication() {
 
     try {
       // Endpoint to request an OTP before user account creation
-      const response = await fetch('http://localhost:5000/api/auth/register-otp', {
+      const response = await fetch(`${API_BASE}/api/auth/register-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: formData.email }),
@@ -140,7 +152,7 @@ function Authentication() {
     e.preventDefault();
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/register', {
+      const response = await fetch(`${API_BASE}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,12 +1,12 @@
 .auth {
     min-height: 100vh;
-    background-color: #eceff1;
+    background-color: var(--ui-bg);
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     padding: 30px;
-    font-family: "Segoe UI", sans-serif;
+    font-family: var(--ui-sans);
 }
 
 
@@ -17,13 +17,13 @@
 }
 
 .auth-hero h1 {
-    color: #1e293b;
+    color: var(--ui-ink);
     font-size: 34px;
     margin-bottom: 10px;
 }
 
 .auth-hero p {
-    color: #64748b;
+    color: var(--ui-muted);
     font-size: 15px;
 }
 
@@ -38,9 +38,9 @@
     padding: 12px 28px;
     border: none;
     background-color: white;
-    color: #1e293b;
+    color: var(--ui-ink);
     cursor: pointer;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--ui-line);
     transition: 0.2s;
 }
 
@@ -53,13 +53,13 @@
 }
 
 .auth-toggle button.active {
-    background-color: #1e293b;
+    background-color: var(--ui-primary);
     color: white;
-    border-color: #1e293b;
+    border-color: var(--ui-ink);
 }
 
 .auth-toggle button:hover:not(.active) {
-    background-color: #f8fafc;
+    background-color: var(--ui-soft);
 }
 
 
@@ -71,7 +71,7 @@
     padding: 35px;
     border-radius: 12px;
     box-shadow: 0px 4px 12px rgba(0,0,0,0.08);
-    border-top: 5px solid #1e293b;
+    border-top: 5px solid var(--ui-ink);
 }
 
 
@@ -82,7 +82,7 @@
 }
 
 .auth-form p {
-    color: #64748b;
+    color: var(--ui-muted);
     text-align: center;
     margin-bottom: 20px;
 }
@@ -93,7 +93,7 @@
     width: 100%;
     padding: 14px;
     margin-bottom: 16px;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--ui-line);
     border-radius: 6px;
     font-size: 15px;
     transition: 0.2s;
@@ -102,24 +102,24 @@
 
 .auth-form input:focus {
     outline: none;
-    border-color: #1e293b;
+    border-color: var(--ui-ink);
     box-shadow: 0px 0px 4px rgba(30,41,59,0.2);
 }
 
 
-.form-group {
+.auth .form-group {
     display: flex;
     gap: 15px;
 }
 
-.form-group input {
+.auth .form-group input {
     flex: 1;
 }
 
 
 
-.submit-btn {
-    background-color: #1e293b;
+.auth .submit-btn {
+    background-color: var(--ui-primary);
     color: white;
     border: none;
     padding: 14px;
@@ -129,16 +129,16 @@
     transition: 0.2s;
 }
 
-.submit-btn:hover {
-    background-color: #334155;
+.auth .submit-btn:hover {
+    background-color: var(--ui-primary-hover);
 }
 
 .auth-form button[type="button"] {
     margin-top: 10px;
     padding: 12px;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--ui-line);
     background-color: white;
-    color: #1e293b;
+    color: var(--ui-ink);
     border-radius: 6px;
     cursor: pointer;
 }
@@ -151,12 +151,12 @@
 
 .auth-footer {
     margin-top: 20px;
-    color: #64748b;
+    color: var(--ui-muted);
     font-size: 14px;
 }
 
 .auth-footer span {
-    color: #1e293b;
+    color: var(--ui-ink);
     font-weight: 600;
     cursor: pointer;
 }
@@ -170,7 +170,7 @@
     content: "SECURE AUCTION ACCESS";
     display: block;
     text-align: center;
-    background-color: #1e293b;
+    background-color: var(--ui-primary);
     color: white;
     padding: 10px;
     border-radius: 6px;
@@ -178,18 +178,18 @@
     font-size: 13px;
     letter-spacing: 1px;
 }
-.input-field {
+.auth .input-field {
     flex: 1;
     display: flex;
     flex-direction: column;
     min-height: 75px;
 }
 
-.input-field input {
+.auth .input-field input {
     margin-bottom: 4px;
 }
 
-.error-text {
+.auth .error-text {
     color: #dc2626;
     font-size: 0.8rem;
     font-weight: 500;
@@ -205,7 +205,7 @@
         padding: 25px;
     }
 
-    .form-group {
+    .auth .form-group {
         flex-direction: column;
         gap: 0;
     }
@@ -213,4 +213,38 @@
     .auth-hero h1 {
         font-size: 28px;
     }
+}
+
+.auth-hero h1 {
+  font-family: var(--ui-display);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.auth {
+  padding: clamp(1.2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2rem) 4rem;
+}
+
+.auth-hero h1 {
+  font-size: clamp(2.25rem, 5vw, 3.4rem);
+}
+
+.auth-form-section {
+  padding: clamp(1rem, 4vw, 2.25rem);
+  border: 1px solid var(--ui-line);
+  border-radius: 1rem;
+  box-shadow: var(--ui-shadow);
+}
+
+.auth .auth-form-section::before {
+  display: none;
+}
+
+.auth .auth-form input {
+  min-width: 0;
+  background: #f8faff;
+}
+
+.auth .auth-toggle button {
+  min-height: 2.75rem;
 }
