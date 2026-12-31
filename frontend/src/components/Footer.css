@@ -1,7 +1,7 @@
 .site-footer {
   width: 100%;
-  background-color: #1e293b;
-  color: #cbd5e1;
+  background-color: var(--ui-header);
+  color: #e0ebfc;
   font-family: "Segoe UI", sans-serif;
   padding: 40px 60px 0;
   box-sizing: border-box;
@@ -34,21 +34,21 @@
 }
 
 .footer-col a {
-  color: #94a3b8;
+  color: #bacbe5;
   text-decoration: none;
   font-size: 14px;
   transition: 0.2s;
 }
 
 .footer-col a:hover {
-  color: #f97316;
+  color: #aaccff;
 }
 
 .contact-list li {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #94a3b8;
+  color: #bacbe5;
   font-size: 14px;
 }
 
@@ -56,18 +56,18 @@
   width: 15px;
   height: 15px;
   flex-shrink: 0;
-  color: #94a3b8;
+  color: #bacbe5;
 }
 
 .footer-bottom {
-  border-top: 1px solid #334155;
+  border-top: 1px solid #355078;
   padding: 18px 0;
   text-align: center;
 }
 
 .footer-bottom p {
   margin: 0;
-  color: #64748b;
+  color: #bacbe5;
   font-size: 13px;
 }
 
@@ -80,5 +80,26 @@
 
   .site-footer {
     padding: 30px 24px 0;
+  }
+}
+
+.site-footer .footer-col h4 {
+  font-family: var(--ui-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.site-footer a:focus-visible {
+  outline-color: #aaccff;
+}
+
+@media (max-width: 32rem) {
+  .site-footer .footer-grid {
+    gap: 1.4rem;
+  }
+
+  .site-footer .contact-list li {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
   }
 }

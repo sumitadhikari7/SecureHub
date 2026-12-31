@@ -1,13 +1,15 @@
+import { API_BASE } from "../config.js";
 import "./Navbar.css";
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { NavLink, Link, useLocation } from "react-router-dom";
+import { FiBookmark } from "react-icons/fi";
 
 function Navbar() {
   const location = useLocation();
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/me", {
+    fetch(`${API_BASE}/api/me`, {
       credentials: "include",
     })
       .then((res) => res.json())
@@ -25,14 +27,11 @@ function Navbar() {
     { label: "Create Auction", path: "/create-auction" },
     { label: "My Bids", path: "/my-bids" },
     { label: "My Collateral", path: "/my-collateral" },
-    {
-      label: <i className="fa-solid fa-cart-shopping"></i>,
-      path: "/watchlist"
-    }
+    { label: "Watchlist", path: "/watchlist", icon: FiBookmark },
   ];
 
   return (
-    <nav className="navbar">
+    <nav className="navbar" aria-label="Main navigation">
       <div className="logo">
         <Link to={user ? "/dashboard" : "/"}>
           <h2>SecureHub</h2>
@@ -40,40 +39,28 @@ function Navbar() {
       </div>
 
       <ul className="nav-links">
-        {navItems.map((item) => (
-          <li key={item.path}>
-            <Link
-              to={item.path}
-              className={
-                location.pathname === item.path ||
-                (location.pathname === "/" && item.path === "/browse-auction") ? "active" : ""
-              }
-            >
-              {item.label}
-            </Link>
-          </li>
-        ))}
+        {navItems.map(({ label, path, icon: Icon }) => {
+          const current = location.pathname === path ||
+            (location.pathname === "/" && path === "/browse-auction");
+          return (
+            <li key={path}>
+              <Link
+                to={path}
+                className={current ? "active" : undefined}
+                aria-current={current ? "page" : undefined}
+                aria-label={Icon ? label : undefined}
+                title={Icon ? label : undefined}
+              >
+                {Icon ? <Icon aria-hidden="true" /> : label}
+              </Link>
+            </li>
+          );
+        })}
 
         <li className="auth-link">
-          {user ? (
-            <Link
-              to="/profile"
-              className={
-                location.pathname === "/profile" ? "active" : ""
-              }
-            >
-              {user.userName}
-            </Link>
-          ) : (
-            <Link
-              to="/login"
-              className={
-                location.pathname === "/login" ? "active" : ""
-              }
-            >
-              Login
-            </Link>
-          )}
+          <NavLink to={user ? "/profile" : "/login"}>
+            {user ? user.userName : "Log in"}
+          </NavLink>
         </li>
       </ul>
     </nav>

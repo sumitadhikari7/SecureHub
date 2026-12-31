@@ -1,3 +1,19 @@
+:root {
+  --ui-bg: #f3f6fc;
+  --ui-surface: #fff;
+  --ui-ink: #14244a;
+  --ui-muted: #465879;
+  --ui-line: #d8e2f2;
+  --ui-soft: #edf3fd;
+  --ui-primary: #1856c2;
+  --ui-primary-hover: #123f94;
+  --ui-header: #102548;
+  --ui-shadow: 0 8px 28px rgb(20 36 74 / 8%);
+  --ui-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-display: var(--ui-sans);
+  --ui-focus: #356cdd;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -7,17 +23,40 @@
 html,
 body,
 #root {
-  width: 100%;
   min-height: 100vh;
 }
 
 body {
-  background-color: #f4f6f9;
-  font-family: Arial, sans-serif;
+  background: var(--ui-bg);
+  color: var(--ui-ink);
+  font-family: var(--ui-sans);
 }
 
-#root {
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+
+.session-notice {
+  max-width: 30rem;
+  margin: 3rem auto;
+  padding: 1rem;
+  text-align: center;
+}
+
+.session-notice button {
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--ui-primary);
+  color: white;
+  cursor: pointer;
 }
