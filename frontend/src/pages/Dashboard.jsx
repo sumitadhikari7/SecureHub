@@ -1,15 +1,17 @@
 /* eslint-disable react-hooks/exhaustive-deps */
+import { API_BASE } from "../config.js";
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import AuctionImage from "../components/AuctionImage";
+import AuctionPreview from "../components/AuctionPreview";
 import { socket } from "../socket";
+import useAuctionRooms from "../useAuctionRooms";
 import { Link } from "react-router-dom";
+import { FiArrowRight, FiPackage } from "react-icons/fi";
 // 1. IMPORT TOAST AND TOASTER
 import toast, { Toaster } from "react-hot-toast";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function toDate(value) {
   if (!value) return null;
@@ -123,6 +125,7 @@ function Dashboard() {
 
   const [featuredAuctions, setFeaturedAuctions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(Date.now);
   const [bidInputs, setBidInputs] = useState({});
   const [endedAuctions, setEndedAuctions] = useState(() => new Set());
   const [upcomingAuctions, setUpcomingAuctions] = useState(() => new Set());
@@ -194,25 +197,11 @@ function Dashboard() {
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        setSelectedAuctionId(null);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    if (!featuredAuctions.length) return;
-
-    featuredAuctions.forEach((a) => socket.emit("joinAuction", a.auction_id));
-
-    return () => {
-      featuredAuctions.forEach((a) => socket.emit("leaveAuction", a.auction_id));
-    };
-  }, [featuredAuctions]);
+  useAuctionRooms(featuredAuctions.map((item) => item.auction_id));
 
   useEffect(() => {
     const handleBidUpdate = ({ auction_id, current_price }) => {
@@ -248,7 +237,6 @@ function Dashboard() {
         setUpcomingAuctions((prev) => new Set(prev).add(auction.auction_id));
       }
 
-      socket.emit("joinAuction", auction.auction_id);
     };
 
     socket.on("newAuction", handleNewAuction);
@@ -458,7 +446,21 @@ function Dashboard() {
 
         <div className="auction-info-box">
           <div className="title-row">
-            <h3>{auction.title}</h3>
+            <h3>
+              {expanded ? auction.title : (
+                <button
+                  type="button"
+                  className="auction-preview-trigger"
+                  aria-haspopup="dialog"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSelectedAuctionId(auction.auction_id);
+                  }}
+                >
+                  {auction.title}
+                </button>
+              )}
+            </h3>
             <span className="seller-tag">👤 {seller}</span>
           </div>
 
@@ -480,6 +482,7 @@ function Dashboard() {
             <div className="bid-controller">
               <button
                 className="control-btn minus"
+                aria-label="Decrease bid amount"
                 disabled={isEnded || isUpcoming || inputValue <= minBid}
                 onClick={() => handleDecrement(auction.auction_id, minBid)}
               >
@@ -489,6 +492,7 @@ function Dashboard() {
               <input
                 type="number"
                 className="bid-number-input"
+                aria-label="Bid amount"
                 value={inputValue}
                 disabled={isEnded || isUpcoming}
                 onChange={(e) =>
@@ -499,6 +503,7 @@ function Dashboard() {
 
               <button
                 className="control-btn plus"
+                aria-label="Increase bid amount"
                 disabled={isEnded || isUpcoming}
                 onClick={() => handleIncrement(auction.auction_id)}
               >
@@ -524,8 +529,6 @@ function Dashboard() {
       </>
     );
   };
-
-  const now = new Date();
 
   const activeAuctions = featuredAuctions.filter((a) => {
     const start = toDate(a.start_time);
@@ -571,11 +574,11 @@ function Dashboard() {
         }} 
       />
 
-      <div className="dashboard">
-        <section className="hero">
-          <h1>Welcome to SecureHub</h1>
-          <p>Secure, transparent and real-time online bidding platform.</p>
-          <Link to="/browse-auction" className="hero-cta">Browse Auctions</Link>
+      <main className="dashboard">
+        <section className="hero" aria-labelledby="dashboard-title">
+          <h1 id="dashboard-title">Auction dashboard</h1>
+          <p>Track your bids, saved listings, and upcoming auctions.</p>
+          <Link to="/browse-auction" className="hero-cta">Browse auctions</Link>
         </section>
 
         {fetchError && (
@@ -604,80 +607,54 @@ function Dashboard() {
           </Link>
         </section>
 
-        <section className="featured">
-          <h2>Active Auctions</h2>
-
-          <div className="auction-container">
-            {activeAuctions.length ? (
-              activeAuctions.map((a) => (
-                <div
-                  key={a.auction_id}
-                  className="auction-card"
-                  onClick={() => setSelectedAuctionId(a.auction_id)}
-                >
-                  {renderAuctionBody(a)}
-                </div>
-              ))
-            ) : (
-              <p>No active auctions.</p>
-            )}
-          </div>
-
-          <h2>Starting Soon (30 Minutes)</h2>
-
-          <div className="auction-container">
-            {upcomingAuctionsList.map((a) => (
-              <div
-                key={a.auction_id}
-                className="auction-card upcoming"
-                onClick={() => setSelectedAuctionId(a.auction_id)}
-              >
-                {renderAuctionBody(a)}
-              </div>
+        <div className="featured dashboard-auction-sections">
+          {[
+            { id: "active-auctions", title: "Active auctions", listings: activeAuctions, status: "" },
+            { id: "starting-soon", title: "Starting in the next 30 minutes", listings: upcomingAuctionsList, status: "upcoming" },
+            { id: "recently-ended", title: "Recently ended", listings: recentlyEndedAuctions, status: "ended" },
+          ].filter(({ id, listings }) => id === "active-auctions" || listings.length > 0)
+            .map(({ id, title, listings, status }) => (
+              <section className="dashboard-auction-section" key={id} aria-labelledby={id}>
+                <h2 id={id}>{title}</h2>
+                {listings.length > 0 ? (
+                  <div className="auction-container">
+                    {listings.map((auction) => (
+                      <article
+                        key={auction.auction_id}
+                        className={`auction-card ${status}`.trim()}
+                        onClick={() => setSelectedAuctionId(auction.auction_id)}
+                      >
+                        {renderAuctionBody(auction)}
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="dashboard-empty-state">
+                    <div className="dashboard-empty-icon"><FiPackage aria-hidden="true" /></div>
+                    <div>
+                      <h3>No live auctions right now</h3>
+                      <p>Browse the marketplace for upcoming listings.</p>
+                    </div>
+                    <Link to="/browse-auction">Explore listings <FiArrowRight aria-hidden="true" /></Link>
+                  </div>
+                )}
+              </section>
             ))}
-          </div>
-
-          <h2>Recently Ended</h2>
-
-          <div className="auction-container">
-            {recentlyEndedAuctions.map((a) => (
-              <div
-                key={a.auction_id}
-                className="auction-card ended"
-                onClick={() => setSelectedAuctionId(a.auction_id)}
-              >
-                {renderAuctionBody(a)}
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+        </div>
+      </main>
 
       {selectedAuction && (
-        <div
-          className="modal-overlay"
-          onClick={() => setSelectedAuctionId(null)}
+        <AuctionPreview
+          title={selectedAuction.title}
+          status={
+            endedAuctions.has(selectedAuction.auction_id)
+              ? "ended"
+              : upcomingAuctions.has(selectedAuction.auction_id) ? "upcoming" : ""
+          }
+          onClose={() => setSelectedAuctionId(null)}
         >
-          <div
-            className={`modal-content ${
-              endedAuctions.has(selectedAuction.auction_id)
-                ? "ended"
-                : upcomingAuctions.has(selectedAuction.auction_id)
-                ? "upcoming"
-                : ""
-            }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="modal-close"
-              onClick={() => setSelectedAuctionId(null)}
-            >
-              ×
-            </button>
-
-            {renderAuctionBody(selectedAuction, { expanded: true })}
-          </div>
-        </div>
+          {renderAuctionBody(selectedAuction, { expanded: true })}
+        </AuctionPreview>
       )}
 
       <Footer />

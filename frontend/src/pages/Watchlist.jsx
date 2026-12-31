@@ -1,16 +1,17 @@
 /* eslint-disable react-hooks/exhaustive-deps */
+import { API_BASE } from "../config.js";
 import { useState, useEffect, useRef } from "react";
 // 🆕 Reuses the exact same stylesheet as Dashboard so cards, buttons, the
 // modal, and the responsive breakpoints all look and behave identically.
 import "./Dashboard.css";
 import AuctionImage from "../components/AuctionImage";
+import AuctionPreview from "../components/AuctionPreview";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { socket } from "../socket";
+import useAuctionRooms from "../useAuctionRooms";
 import { Link } from "react-router-dom";
 import toast, { Toaster } from "react-hot-toast";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function toDate(value) {
   if (!value) return null;
@@ -154,25 +155,7 @@ function Watchlist() {
     fetchWatchlist();
   }, []);
 
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") setSelectedAuctionId(null);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  // Join the socket room for every watchlisted auction so bid updates on
-  // this page are live, exactly like the Dashboard.
-  useEffect(() => {
-    if (!items.length) return;
-
-    items.forEach((a) => socket.emit("joinAuction", a.auction_id));
-
-    return () => {
-      items.forEach((a) => socket.emit("leaveAuction", a.auction_id));
-    };
-  }, [items]);
+  useAuctionRooms(items.map((item) => item.auction_id));
 
   useEffect(() => {
     const handleBidUpdate = ({ auction_id, current_price }) => {
@@ -343,7 +326,21 @@ function Watchlist() {
 
         <div className="auction-info-box">
           <div className="title-row">
-            <h3>{auction.title}</h3>
+            <h3>
+              {expanded ? auction.title : (
+                <button
+                  type="button"
+                  className="auction-preview-trigger"
+                  aria-haspopup="dialog"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSelectedAuctionId(auction.auction_id);
+                  }}
+                >
+                  {auction.title}
+                </button>
+              )}
+            </h3>
             <span className="seller-tag">👤 {seller}</span>
           </div>
 
@@ -365,6 +362,7 @@ function Watchlist() {
             <div className="bid-controller">
               <button
                 className="control-btn minus"
+                aria-label="Decrease bid amount"
                 disabled={isEnded || isUpcoming || inputValue <= minBid}
                 onClick={() => handleDecrement(auction.auction_id, minBid)}
               >
@@ -374,6 +372,7 @@ function Watchlist() {
               <input
                 type="number"
                 className="bid-number-input"
+                aria-label="Bid amount"
                 value={inputValue}
                 disabled={isEnded || isUpcoming}
                 onChange={(e) =>
@@ -384,6 +383,7 @@ function Watchlist() {
 
               <button
                 className="control-btn plus"
+                aria-label="Increase bid amount"
                 disabled={isEnded || isUpcoming}
                 onClick={() => handleIncrement(auction.auction_id)}
               >
@@ -479,30 +479,17 @@ function Watchlist() {
       </div>
 
       {selectedAuction && (
-        <div
-          className="modal-overlay"
-          onClick={() => setSelectedAuctionId(null)}
+        <AuctionPreview
+          title={selectedAuction.title}
+          status={
+            endedAuctions.has(selectedAuction.auction_id)
+              ? "ended"
+              : upcomingAuctions.has(selectedAuction.auction_id) ? "upcoming" : ""
+          }
+          onClose={() => setSelectedAuctionId(null)}
         >
-          <div
-            className={`modal-content ${
-              endedAuctions.has(selectedAuction.auction_id)
-                ? "ended"
-                : upcomingAuctions.has(selectedAuction.auction_id)
-                ? "upcoming"
-                : ""
-            }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="modal-close"
-              onClick={() => setSelectedAuctionId(null)}
-            >
-              ×
-            </button>
-
-            {renderAuctionBody(selectedAuction, { expanded: true })}
-          </div>
-        </div>
+          {renderAuctionBody(selectedAuction, { expanded: true })}
+        </AuctionPreview>
       )}
 
       <Footer />
