@@ -6,6 +6,7 @@ const { Pool } = require('pg');
 const multer = require('multer');
 const path = require('path');
 const { randomUUID } = require('node:crypto');
+const { unlink } = require('node:fs/promises');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const http = require('http');              
@@ -13,6 +14,7 @@ const { Server } = require('socket.io');
 
 const authRouter = require('./auth');
 const { scoreBid, computeFeatures } = require('./fraudDetection');
+const { categories, conditions } = require('../shared/auctionOptions.json');
 
 const app = express();
 const server = http.createServer(app); 
@@ -311,46 +313,62 @@ app.get('/api/watchlist', async (req, res) => {
 });
 
 // ➕ CREATE AUCTION
-app.post('/api/auctions', upload.single('image'), async (req, res) => {
+app.post('/api/auctions', (req, res, next) => {
   if (!req.session.userId) return res.status(401).json({ message: "Unauthorized" });
-  const { title, description, startingPrice, startTime, endTime } = req.body;
-  const imageUrl = req.file ? `http://localhost:5000/uploads/${req.file.filename}` : null;
-  try {
-    const newAuction = await pool.query(
-      `INSERT INTO auctions (seller_id, title, description, starting_price, current_price, start_time, end_time, image_url)
-       VALUES ($1, $2, $3, $4, $4, $5, $6, $7)
-       RETURNING *`,
-      [req.session.userId, title, description, parseFloat(startingPrice), startTime, endTime, imageUrl]
-    );
+  next();
+}, upload.single('image'), async (req, res) => {
+  const { title, description, startingPrice, startTime, endTime, category, itemCondition } = req.body ?? {};
+  const cleanTitle = typeof title === 'string' ? title.trim() : '';
+  const cleanDescription = typeof description === 'string' ? description.trim() : '';
+  const cleanPrice = typeof startingPrice === 'string' ? startingPrice.trim() : String(startingPrice);
+  const starts = new Date(startTime);
+  const ends = new Date(endTime);
+  const now = Date.now();
 
-    const auction = newAuction.rows[0];
-
-    // Grab the seller's display name so the broadcast payload matches what
-    // GET /api/dashboard already sends (a.* joined with u.full_name AS seller_name).
-    const sellerResult = await pool.query(
-      `SELECT full_name FROM users WHERE user_id = $1`,
-      [req.session.userId]
-    );
-    const sellerName = sellerResult.rows[0]?.full_name ?? "Unknown";
-
-    const io = req.app.get('io');
-    io.emit('newAuction', {
-      auction_id: auction.auction_id,
-      title: auction.title,
-      description: auction.description,
-      starting_price: auction.starting_price,
-      current_price: auction.current_price,
-      start_time: auction.start_time,
-      end_time: auction.end_time,
-      image_url: auction.image_url,
-      seller_name: sellerName,
-    });
-
-    res.status(201).json(auction);
-  } catch (err) {
-    console.error("Create auction error:", err);
-    res.status(500).json({ message: "Database failure" });
+  let validationError;
+  if (!cleanTitle || cleanTitle.length > 255 || !cleanDescription) {
+    validationError = "Enter a title of up to 255 characters and a description.";
+  } else if (!/^(?:\d{1,10}(?:\.\d{0,2})?|\.\d{1,2})$/.test(cleanPrice)) {
+    validationError = "Enter a starting price between $0.00 and $9,999,999,999.99.";
+  } else if (!Number.isFinite(+starts) || !Number.isFinite(+ends) ||
+      +starts < now - 60_000 || +ends <= now || ends <= starts) {
+    validationError = "Choose a valid start time and a later end time.";
+  } else if ((category != null && (typeof category !== 'string' || !Object.hasOwn(categories, category))) ||
+      (itemCondition != null && (typeof itemCondition !== 'string' || !Object.hasOwn(conditions, itemCondition)))) {
+    validationError = "Choose a valid category and item condition.";
   }
+
+  const removeUpload = async () => {
+    if (req.file) await unlink(req.file.path).catch((error) => console.error("Failed to remove upload:", error));
+  };
+  if (validationError) {
+    await removeUpload();
+    return res.status(400).json({ message: validationError });
+  }
+
+  const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
+  let auction;
+  try {
+    const result = await pool.query(
+      `WITH listing AS (
+        INSERT INTO auctions
+          (seller_id, title, description, starting_price, current_price, start_time, end_time, image_url, category, item_condition)
+        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9)
+        RETURNING *
+       )
+       SELECT listing.*, users.full_name AS seller_name
+       FROM listing JOIN users ON users.user_id = listing.seller_id`,
+      [req.session.userId, cleanTitle, cleanDescription, cleanPrice, starts, ends, imageUrl, category ?? null, itemCondition ?? null]
+    );
+    auction = result.rows[0];
+  } catch (err) {
+    await removeUpload();
+    console.error("Create auction error:", err);
+    return res.status(500).json({ message: "Could not create the auction." });
+  }
+
+  req.app.get('io').emit('newAuction', auction);
+  res.status(201).json(auction);
 });
 
 // GET ALL AUCTIONS
