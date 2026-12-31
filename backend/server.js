@@ -517,7 +517,7 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
 
     // Lock the bidder's row and confirm they can cover the new bid.
     const bidderResult = await client.query(
-      `SELECT balance FROM users WHERE user_id = $1 FOR UPDATE`,
+      `SELECT balance, full_name FROM users WHERE user_id = $1 FOR UPDATE`,
       [bidderId]
     );
 
@@ -542,7 +542,8 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     );
 
     await client.query(
-      `INSERT INTO bids (auction_id, bidder_id, bid_amount, bid_time) VALUES ($1, $2, $3, NOW())`,
+      `INSERT INTO bids (auction_id, bidder_id, bid_amount, bid_time)
+       VALUES ($1, $2, $3, clock_timestamp())`,
       [id, bidderId, bidAmount]
     );
 
@@ -551,41 +552,28 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
       [bidAmount, id]
     );
 
-    await client.query('COMMIT');
-
-    // Fetch what's needed for the live "Recent Bids" panel on AuctionDetails.jsx
-    // — same shape GET /api/auctions/:id already returns, so the socket
-    // payload and the initial page-load fetch always agree on field names.
-    const bidderNameResult = await pool.query(
-      `SELECT full_name FROM users WHERE user_id = $1`,
-      [bidderId]
-    );
-    const bidderName = bidderNameResult.rows[0]?.full_name ?? "Unknown";
-
-    const historyResult = await pool.query(
-      `SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name
+    const historyResult = await client.query(
+      `SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name, COUNT(*) OVER ()::int AS bid_count
        FROM bids b
        JOIN users u ON u.user_id = b.bidder_id
        WHERE b.auction_id = $1
-       ORDER BY b.bid_time DESC
+       ORDER BY b.bid_id DESC
        LIMIT 5`,
       [id]
     );
-
-    const bidCountResult = await pool.query(
-      `SELECT COUNT(*)::int AS count FROM bids WHERE auction_id = $1`,
-      [id]
-    );
+    await client.query('COMMIT');
 
     const io = req.app.get('io');
     io.to(`auction:${id}`).emit('bidUpdate', {
       auction_id: Number(id),
       current_price: bidAmount,
       bidder_id: bidderId,
-      highest_bidder: bidderName,
+      highest_bidder: bidderResult.rows[0].full_name,
       highest_bid: bidAmount,
-      bid_count: bidCountResult.rows[0].count,
-      recent_bids: historyResult.rows,
+      bid_count: historyResult.rows[0].bid_count,
+      recent_bids: historyResult.rows.map(({ bid_amount, bid_time, bidder_name }) => ({
+        bid_amount, bid_time, bidder_name,
+      })),
     });
 
     res.json({ success: true, newBalance: newBalanceResult.rows[0].balance });
