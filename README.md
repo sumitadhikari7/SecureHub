@@ -245,6 +245,28 @@ npm run dev
 - Configure the database connection.
 - Ensure PostgreSQL and Redis are running before starting the application.
 
+## Blockchain Bid Receipts
+
+SecureHub can anchor accepted bids to an EVM chain through the [BidLedger contract](backend/bid-ledger/BidLedger.sol). PostgreSQL saves the bid, held collateral, and pending commitment together. A background worker submits the commitment and waits for the configured number of confirmations. The contract records a salted hash. Bidder identity, auction details, price, and the salt stay off-chain.
+
+### Enable the bid ledger
+
+1. Apply [bid_ledger.sql](database/bid_ledger.sql) to the SecureHub database. The migration can be rerun.
+2. Choose an EVM RPC endpoint and a dedicated, funded recorder account on that network. Start with a local chain or testnet. Set the following server-only variables in `backend/.env` before deploying the contract:
+
+   ```env
+   BID_LEDGER_RPC_URL=http://127.0.0.1:8545
+   BID_LEDGER_CHAIN_ID=31337
+   BID_LEDGER_PRIVATE_KEY=your_recorder_private_key
+   ```
+
+3. From `backend`, run `npm run ledger:deploy`. The command validates the chain ID and prints the deployed contract address. It uses the signing account as the recorder unless `BID_LEDGER_RECORDER_ADDRESS` is supplied. Keep the private key in the backend environment or secret manager.
+4. Set `BID_LEDGER_CONTRACT` to the returned address, set `BID_LEDGER_ENABLED=true`, and start the backend. `BID_LEDGER_CONFIRMATIONS` defaults to `2`. Restart the backend after changing these settings.
+
+Recent bids show receipt progress in Auction Details. Bidders can download their own confirmed proof and check it independently by running `npm run ledger:verify -- /path/to/securehub-bid-123.json` from `backend`. Set `BID_LEDGER_RPC_URL`, `BID_LEDGER_CHAIN_ID`, and `BID_LEDGER_CONTRACT` to the expected deployment. The downloaded proof contains the bid fields and salt.
+
+Bids accepted before the ledger was enabled have no receipt. If the RPC endpoint is unavailable, accepted bids continue through PostgreSQL and the worker retries the queued records. The worker keeps one signed transaction in flight for the recorder account, so a stuck transaction holds subsequent anchors until it can be confirmed. Use a dedicated recorder account and preserve the configured chain and contract while the queue drains. The existing collateral and bidding flow continues to use PostgreSQL.
+
 ---
 
 ## 🔄 System Workflow
@@ -306,7 +328,6 @@ npm run dev
 - Improve fraud alert explanations and reporting.
 - Introduce enhanced security and access-control mechanisms.
 - Add detailed analytics and visualization to the admin dashboard.
-- **Blockchain Integration:** Integrate blockchain technology to maintain tamper-resistant records of auctions, bids, and transactions, improving transparency, traceability, and trust in the auction process.
 
 ---
 
