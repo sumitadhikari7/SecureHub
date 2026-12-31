@@ -1,239 +1,149 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import "./CreateAuction.css";
+import toast, { Toaster } from "react-hot-toast";
+import auctionOptions from "../../../shared/auctionOptions.json";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
-// 1. IMPORT TOAST & TOASTER
-import toast, { Toaster } from "react-hot-toast";
+import "./CreateAuction.css";
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function CreateAuction() {
   const navigate = useNavigate();
+  const [imagePreview, setImagePreview] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const getLocalISOString = (date) => {
-    const tzOffset = date.getTimezoneOffset() * 60000;
-    return new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
-  };
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
 
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    startingPrice: "",
-    startTime: "",
-    endTime: "",
-  });
-
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleStartNow = () => {
+  function startNow() {
     const now = new Date();
+    const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+    setStartTime(localTime.toISOString().slice(0, 16));
+  }
 
-    setFormData((prev) => ({
-      ...prev,
-      startTime: getLocalISOString(now),
-    }));
-    toast("Set start time to right now!", { icon: "⚡" });
-  };
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (submitting) return;
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
+    const form = new FormData(event.currentTarget);
+    const starts = new Date(form.get("startTime"));
+    const ends = new Date(form.get("endTime"));
+    const now = Date.now();
 
-    if (!file) return;
-
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
-
-  // 2. REPLACED ERROR/SUCCESS STATE MESSAGES WITH TOAST POPUPS
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    const now = new Date();
-    const startVal = new Date(formData.startTime);
-    const endVal = new Date(formData.endTime);
-
-    const oneMinuteAgo = new Date(now.getTime() - 60000);
-
-    if (startVal < oneMinuteAgo) {
-      toast.error("The start time cannot be in the past!");
+    if (!Number.isFinite(+starts) || +starts < now - 60_000) {
+      toast.error("Choose a start time now or in the future.");
+      return;
+    }
+    if (!Number.isFinite(+ends) || ends <= starts || +ends <= now) {
+      toast.error("Choose an end time after the start time.");
       return;
     }
 
-    if (endVal < now) {
-      toast.error("The end time must be in the future!");
-      return;
-    }
-
-    if (endVal <= startVal) {
-      toast.error("The end time must be after the start time!");
-      return;
-    }
-
-    const dataToSend = new FormData();
-    dataToSend.append("title", formData.title);
-    dataToSend.append("description", formData.description);
-    dataToSend.append("startingPrice", formData.startingPrice);
-    dataToSend.append("startTime", formData.startTime);
-    dataToSend.append("endTime", formData.endTime);
-
-    if (imageFile) {
-      dataToSend.append("image", imageFile);
-    }
-
+    form.set("startTime", starts.toISOString());
+    form.set("endTime", ends.toISOString());
+    setSubmitting(true);
     try {
-      const response = await fetch("http://localhost:5000/api/auctions", {
+      const response = await fetch(`${API_BASE}/api/auctions`, {
         method: "POST",
         credentials: "include",
-        body: dataToSend,
+        body: form,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to create auction");
-      }
-
-      toast.success("Auction listed successfully!");
-
-      // Reset form fields
-      setFormData({
-        title: "",
-        description: "",
-        startingPrice: "",
-        startTime: "",
-        endTime: "",
-      });
-
-      setImageFile(null);
-      setImagePreview(null);
-
-      const fileInput = document.getElementById("image");
-      if (fileInput) {
-        fileInput.value = "";
-      }
-
-      // Optional: Redirect after successful creation
-      // navigate("/browse-auction");
-
-    } catch (err) {
-      console.error(err);
-      toast.error(`${err.message}`);
+      const auction = await response.json();
+      if (!response.ok) throw new Error(auction.message || "Could not create the auction.");
+      navigate(`/auction/${auction.auction_id}`);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSubmitting(false);
     }
-  };
+  }
 
   return (
     <>
       <Navbar />
+      <Toaster position="top-right" />
 
-      {/* 3. TOAST CONTAINER */}
-      <Toaster 
-        position="top-right" 
-        toastOptions={{
-          duration: 3500,
-          style: {
-            background: "#1e293b",
-            color: "#fff",
-            borderRadius: "8px",
-          },
-        }} 
-      />
-
-      <div className="create-auction">
-        <div className="create-auction-hero">
-          <h1>Create Auction</h1>
-          <p>List an item and let the bidding begin</p>
-        </div>
+      <main className="create-auction">
+        <header className="create-auction-hero">
+          <h1>Create auction</h1>
+          <p>Describe your item and schedule bidding.</p>
+        </header>
 
         <div className="create-auction-form-section">
           <form className="create-auction-form" onSubmit={handleSubmit}>
-            <label>Title</label>
-            <input
-              name="title"
-              type="text"
-              placeholder="e.g. Vintage Rolex Watch"
-              value={formData.title}
-              onChange={handleChange}
-              required
-            />
+            <label htmlFor="title">Item title</label>
+            <input id="title" name="title" type="text" maxLength={255} required />
 
-            <label>Item Image</label>
+            <div className="form-group">
+              <div className="form-field">
+                <label htmlFor="category">Category</label>
+                <select id="category" name="category" defaultValue="" required>
+                  <option value="" disabled>Choose a category</option>
+                  {Object.entries(auctionOptions.categories).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field">
+                <label htmlFor="item-condition">Condition</label>
+                <select id="item-condition" name="itemCondition" defaultValue="" required>
+                  <option value="" disabled>Choose a condition</option>
+                  {Object.entries(auctionOptions.conditions).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <label htmlFor="description">Description</label>
+            <textarea id="description" name="description" rows={4} required />
+
+            <label htmlFor="image">Item photo (optional)</label>
             <input
               id="image"
+              name="image"
               type="file"
               accept="image/*"
-              onChange={handleImageChange}
+              onChange={(event) => {
+                const file = event.target.files[0];
+                setImagePreview(file ? URL.createObjectURL(file) : "");
+              }}
             />
+            {imagePreview && <img src={imagePreview} alt="Listing photo preview" className="image-preview" />}
 
-            {imagePreview && (
-              <img
-                src={imagePreview}
-                alt="Preview"
-                className="image-preview"
-              />
-            )}
+            <label htmlFor="starting-price">Starting price (USD)</label>
+            <input id="starting-price" name="startingPrice" type="number" min="0" max="9999999999.99" step="0.01" required />
 
-            <label>Description</label>
-            <textarea
-              name="description"
-              placeholder="Describe the item details..."
-              value={formData.description}
-              onChange={handleChange}
-              rows="4"
-              required
-            />
+            <div className="form-group">
+              <div className="form-field">
+                <label htmlFor="start-time">Start time</label>
+                <input
+                  id="start-time"
+                  name="startTime"
+                  type="datetime-local"
+                  value={startTime}
+                  onChange={(event) => setStartTime(event.target.value)}
+                  required
+                />
+                <button type="button" onClick={startNow} className="start-now-btn">Start now</button>
+              </div>
+              <div className="form-field">
+                <label htmlFor="end-time">End time</label>
+                <input id="end-time" name="endTime" type="datetime-local" min={startTime} required />
+              </div>
+            </div>
 
-            <label>Starting Price ($)</label>
-            <input
-              name="startingPrice"
-              type="number"
-              min="0"
-              step="0.01"
-              value={formData.startingPrice}
-              onChange={handleChange}
-              required
-            />
-
-            <label>Start Time</label>
-            <button
-              type="button"
-              onClick={handleStartNow}
-              className="start-now-btn"
-            >
-              Start Now
-            </button>
-
-            <input
-              name="startTime"
-              type="datetime-local"
-              value={formData.startTime}
-              onChange={handleChange}
-              required
-            />
-
-            <label>End Time</label>
-            <input
-              name="endTime"
-              type="datetime-local"
-              value={formData.endTime}
-              onChange={handleChange}
-              required
-            />
-
-            <button type="submit" className="submit-btn">
-              Create Auction
+            <button type="submit" className="submit-btn" disabled={submitting}>
+              {submitting ? "Publishing…" : "Publish auction"}
             </button>
           </form>
         </div>
-      </div>
+      </main>
 
       <Footer />
     </>
