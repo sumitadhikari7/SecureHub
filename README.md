@@ -15,6 +15,7 @@ The platform integrates a **Machine Learning-based Fraud Detection System** that
 ### Online Auction Management
 - Create and manage auctions.
 - Browse available auctions.
+- Classify seller listings by category and condition, with search and auction status filters.
 - View auction details and current prices.
 - Place bids on active auctions.
 - Track bidding activities.
@@ -31,7 +32,7 @@ The platform integrates a **Machine Learning-based Fraud Detection System** that
   - Auction Bids
   - Starting Price Average
   - Early Bidding
-  - Winning Ratio
+  - Winning Ratio (historical losses among auctions with substantial participation)
   - Auction Duration
 - Sliding-window analysis of recent outbidding events.
 - Rapid bidding detection (15-second response window).
@@ -39,7 +40,7 @@ The platform integrates a **Machine Learning-based Fraud Detection System** that
   - 2× price increase: 0.30 penalty.
   - 3× or greater price increase: 0.70 penalty.
 - Generates a risk score for each bidder after a successful bid.
-- Automatically creates fraud alerts when the risk score reaches the configured threshold (0.5).
+- Automatically creates a review alert when the risk score reaches the configured threshold (0.65).
 
 ### Admin Dashboard
 - Monitor users and auctions.
@@ -80,17 +81,17 @@ The platform integrates a **Machine Learning-based Fraud Detection System** that
 
 ## Machine Learning – Fraud Detection
 
-SecureHub integrates a Logistic Regression model to calculate the likelihood of suspicious bidding behavior.
+SecureHub uses a logistic regression model to score bidding behavior. The backend loads the weights, scaler, and threshold from [shill_model.json](machine-learning/shill_model.json).
 
 ### Model Workflow
 
 1. A user places a bid.
-2. The backend retrieves relevant auction and bidder information.
+2. The backend uses the accepted bid as the cutoff for its auction and bidder history.
 3. Nine behavioral features are calculated.
 4. Feature values are standardized using the trained model's scaling parameters.
 5. The Logistic Regression model calculates a risk score using the sigmoid activation function.
 6. The risk score is compared against the configured threshold.
-7. If the score is greater than or equal to 0.5, a fraud alert is generated.
+7. If the score is greater than or equal to 0.65, a fraud alert is generated.
 8. The alert is stored in PostgreSQL for administrative review.
 
 ### Fraud Detection Formula
@@ -118,10 +119,10 @@ Here:
 
 | Risk Score | System Action |
 |---|---|
-| Below 0.5 | No fraud alert generated |
-| 0.5 or above | Fraud alert generated for admin review |
+| Below 0.65 | No fraud alert generated |
+| 0.65 or above | Fraud alert generated for admin review |
 
-**Note:** The risk score is a model output, not proof of fraudulent activity. Administrators are responsible for reviewing generated alerts.
+Administrators review each alert before taking action. The training notebook holds out entire auctions from the [UCI Shill Bidding Dataset](https://archive.ics.uci.edu/dataset/562/shill+bidding+dataset) and exports a separate candidate artifact. Benchmark performance reflects the dataset's auction-level features. Measuring live accuracy requires labeled SecureHub bids.
 
 ---
 
@@ -174,7 +175,7 @@ SecureHub/
 │   └── ...
 │
 └── README.md
-
+```
 
 ## Installation and Setup
 
@@ -239,7 +240,7 @@ npm run dev
 ### 4. Database Configuration
 
 - Create a PostgreSQL database.
-- Execute the project's database schema and SQL setup scripts.
+- Load your SecureHub PostgreSQL schema, then apply [auction_catalog.sql](database/auction_catalog.sql) to add category and condition fields and bid lookup indexes. The migration can be rerun. Existing listings can have empty category and condition fields.
 - Configure the database connection.
 - Ensure PostgreSQL and Redis are running before starting the application.
 
@@ -272,12 +273,12 @@ npm run dev
        Calculate Risk Score
             |
             v
-      Compare with 0.5
+      Compare with 0.65
             |
        +----+----+
        |         |
-     Below     >= 0.5
-      0.5        |
+     Below     >= 0.65
+      0.65       |
        |         v
        |    Generate Alert
        |         |
@@ -299,7 +300,7 @@ npm run dev
 ## Future Enhancements
 
 - Improve fraud detection accuracy through additional training data.
-- Evaluate the model using precision, recall, F1-score, and confusion matrix.
+- Evaluate live scoring on labeled SecureHub bidding activity.
 - Introduce more advanced behavioral analysis.
 - Improve fraud alert explanations and reporting.
 - Introduce enhanced security and access-control mechanisms.
