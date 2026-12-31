@@ -1,3 +1,4 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation, useParams } from "react-router-dom";
 import "./AdminManageCollateral.css";
@@ -16,7 +17,7 @@ function AdminManageCollateral() {
 
   useEffect(() => {
     // 2. Fetch real admin info along with your stats check
-    fetch("http://localhost:5000/api/admin/me", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/me`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -53,7 +54,7 @@ function AdminManageCollateral() {
   const [submitted, setSubmitted] = useState(null); // "approved" | "rejected"
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/admin/stats", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -64,7 +65,7 @@ function AdminManageCollateral() {
           return;
         }
 
-        return fetch(`http://localhost:5000/api/admin/collateral-requests/${id}`, {
+        return fetch(`${API_BASE}/api/admin/collateral-requests/${id}`, {
           credentials: "include"
         });
       })
@@ -86,7 +87,7 @@ function AdminManageCollateral() {
 
   const handleLogout = async () => {
     try {
-      await fetch("http://localhost:5000/api/admin/logout", {
+      await fetch(`${API_BASE}/api/admin/logout`, {
         method: "POST",
         credentials: "include"
       });
@@ -119,7 +120,7 @@ function AdminManageCollateral() {
       // Approval always adds exactly the requested amount to the user's
       // balance server-side — there is no balance field here for an admin
       // to type into. If the transaction doesn't check out, reject instead.
-      const res = await fetch(`http://localhost:5000/api/admin/collateral-requests/${id}/approve`, {
+      const res = await fetch(`${API_BASE}/api/admin/collateral-requests/${id}/approve`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -143,7 +144,7 @@ function AdminManageCollateral() {
       setSubmitting(true);
       setSubmitError(null);
 
-      const res = await fetch(`http://localhost:5000/api/admin/collateral-requests/${id}/reject`, {
+      const res = await fetch(`${API_BASE}/api/admin/collateral-requests/${id}/reject`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

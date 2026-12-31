@@ -1,0 +1,221 @@
+.admin-layout,
+.admin-login-page {
+  --admin-bg: #101d35;
+  --admin-sidebar: #152544;
+  --admin-surface: #1c3156;
+  --admin-raised: #29456f;
+  --admin-line: #425e89;
+  --admin-text: #f0f5ff;
+  --admin-muted: #b9cceb;
+  --admin-accent: #a9ccff;
+  --admin-accent-hover: #c9dfff;
+  --admin-accent-soft: rgb(169 204 255 / 12%);
+  --ui-focus: var(--admin-accent);
+  min-height: 100vh;
+  background: var(--admin-bg);
+  color: var(--admin-text);
+}
+
+.admin-command-center-page {
+  display: flex;
+  min-height: 100vh;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: 0 0 clamp(12rem, 19vw, 15.5rem);
+  flex-direction: column;
+  align-items: stretch;
+  height: 100dvh;
+  padding: 1.5rem 1rem;
+  overflow: auto;
+  border-inline-end: 1px solid var(--admin-line);
+  background: var(--admin-sidebar);
+}
+
+.admin-sidebar-top {
+  display: grid;
+  justify-items: start;
+}
+
+.admin-avatar {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  margin-bottom: 0.65rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 0.75rem;
+  background: var(--admin-raised);
+  color: var(--admin-accent);
+  font-weight: 700;
+}
+
+.admin-sidebar h4 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.admin-sidebar p {
+  max-width: 100%;
+  margin-top: 0.2rem;
+  color: var(--admin-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-role-tag {
+  margin: 0.7rem 0 1.4rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 0.4rem;
+  background: var(--admin-surface);
+  color: var(--admin-accent);
+  font-size: 0.72rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.sidebar-nav {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.sidebar-nav-link,
+.admin-sidebar .logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.6rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.45rem;
+  color: var(--admin-muted);
+  font-size: 0.84rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.sidebar-nav-icon {
+  flex: 0 0 1rem;
+  text-align: center;
+}
+
+.sidebar-nav-link:hover,
+.sidebar-nav-link.active {
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent);
+}
+
+.sidebar-quote {
+  margin-bottom: 1.25rem;
+  padding: 0.7rem;
+  border-inline-start: 2px solid var(--admin-accent);
+  background: var(--admin-surface);
+}
+
+.sidebar-quote p {
+  line-height: 1.5;
+}
+
+.admin-sidebar .logout-btn {
+  justify-content: center;
+  margin-top: auto;
+  border: 1px solid var(--admin-line);
+  background: transparent;
+  cursor: pointer;
+}
+
+.admin-sidebar .logout-btn:hover {
+  background: #512c2b;
+  color: #ffe7e4;
+}
+
+.admin-command-center-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: clamp(1rem, 4vw, 3.5rem) clamp(1rem, 4vw, 3.5rem) 4rem;
+}
+
+.admin-command-center-header {
+  width: min(100%, 68rem);
+  margin-bottom: clamp(1rem, 3vw, 2rem);
+  text-align: left;
+}
+
+.admin-command-center-header h1 {
+  font-family: var(--ui-display);
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.admin-command-center-header p {
+  margin-top: 0.35rem;
+  color: var(--admin-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 48rem) {
+  .admin-command-center-page {
+    flex-direction: column;
+  }
+
+  .admin-sidebar {
+    position: static;
+    flex: auto;
+    gap: 0.6rem;
+    width: 100%;
+    height: auto;
+    padding: 0.8rem 1rem;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--admin-line);
+  }
+
+  .admin-sidebar-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .admin-avatar {
+    width: 2rem;
+    height: 2rem;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  .admin-role-tag,
+  .sidebar-nav {
+    margin: 0;
+  }
+
+  .sidebar-nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .sidebar-nav-link,
+  .admin-sidebar .logout-btn {
+    padding-inline: 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  .admin-sidebar .logout-btn {
+    align-self: flex-start;
+    min-width: 6rem;
+  }
+
+  .admin-sidebar p,
+  .sidebar-quote {
+    display: none;
+  }
+}

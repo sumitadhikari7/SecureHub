@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable preserve-caught-error */
+import { API_BASE } from "../config.js";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import './AdminAuthentication.css';
@@ -21,7 +22,7 @@ function AdminAuthentication() {
         setError("");
 
         try {
-            const response = await fetch("http://localhost:5000/api/admin/login", {
+            const response = await fetch(`${API_BASE}/api/admin/login`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, password }),
@@ -44,7 +45,13 @@ function AdminAuthentication() {
             }
 
             // Success -> Send them to the admin dashboard 🚪✨
-            navigate("/admin-dashboard");
+            const session = await fetch(`${API_BASE}/api/admin/me`, { credentials: "include" });
+            if (!session.ok) {
+                throw new Error(session.status === 401
+                    ? "Your browser did not retain the admin session. Check your cookie settings and sign in again."
+                    : "Could not verify the admin session. Please try again.");
+            }
+            navigate("/admin-dashboard", { replace: true });
         } catch (err) {
             setError(err.message);
         }

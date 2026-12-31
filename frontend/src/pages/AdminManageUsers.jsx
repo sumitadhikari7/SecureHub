@@ -1,3 +1,4 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import "./AdminManageUsers.css";
@@ -30,7 +31,7 @@ function AdminManageUsers() {
 
   useEffect(() => {
     // 1. Fetch real admin info
-    fetch("http://localhost:5000/api/admin/me", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/me`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -52,7 +53,7 @@ function AdminManageUsers() {
         setLoading(true);
         setError(null);
 
-        const statsRes = await fetch("http://localhost:5000/api/admin/stats", {
+        const statsRes = await fetch(`${API_BASE}/api/admin/stats`, {
           credentials: "include"
         });
         if (!statsRes.ok) {
@@ -60,7 +61,7 @@ function AdminManageUsers() {
           return;
         }
 
-        const res = await fetch("http://localhost:5000/api/admin/users", {
+        const res = await fetch(`${API_BASE}/api/admin/users`, {
           credentials: "include"
         });
 
@@ -85,13 +86,13 @@ function AdminManageUsers() {
   }, [navigate]);
 
   const handleLogout = async () => {
-    await fetch("http://localhost:5000/api/admin/logout", { method: "POST", credentials: "include" });
+    await fetch(`${API_BASE}/api/admin/logout`, { method: "POST", credentials: "include" });
     navigate("/admin-authentication");
   };
 
   const handleStatusChange = async (userId, newStatus) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/admin/users/${userId}/status`, {
+      const res = await fetch(`${API_BASE}/api/admin/users/${userId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),

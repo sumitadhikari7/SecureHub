@@ -1,3 +1,4 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import "./AdminFraudUsers.css";
@@ -30,7 +31,7 @@ function AdminFraudUsers() {
   // Fetch Admin Session & Flagged Users on Mount with Access Guard
   useEffect(() => {
     // 1. Fetch real admin info
-    fetch("http://localhost:5000/api/admin/me", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/me`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -47,13 +48,13 @@ function AdminFraudUsers() {
       });
 
     // 2. Verify stats and fetch flagged accounts
-    fetch("http://localhost:5000/api/admin/stats", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
       })
       .then(() => {
-        return fetch("http://localhost:5000/api/admin/flagged-accounts", {
+        return fetch(`${API_BASE}/api/admin/flagged-accounts`, {
           credentials: "include"
         });
       })
@@ -72,7 +73,7 @@ function AdminFraudUsers() {
 
   const handleLogout = async () => {
     try {
-      await fetch("http://localhost:5000/api/admin/logout", {
+      await fetch(`${API_BASE}/api/admin/logout`, {
         method: "POST",
         credentials: "include"
       });
@@ -84,7 +85,7 @@ function AdminFraudUsers() {
 
   const handleUnsuspend = async (userId) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/admin/users/${userId}/unsuspend`, {
+      const res = await fetch(`${API_BASE}/api/admin/users/${userId}/unsuspend`, {
         method: "PATCH",
         credentials: "include"
       });

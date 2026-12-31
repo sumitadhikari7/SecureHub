@@ -1,9 +1,8 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { io } from "socket.io-client";
 import "./AdminFraudAccounts.css";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const DURATION_PRESETS = [
   { label: "1 Day", value: 1, unit: "days" },

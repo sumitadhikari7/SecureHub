@@ -1,3 +1,4 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import './AdminDashboard.css';
@@ -20,7 +21,7 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/admin/me", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/me`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -36,7 +37,7 @@ function AdminDashboard() {
         navigate("/admin-authentication");
       });
 
-    fetch("http://localhost:5000/api/admin/stats", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -51,7 +52,7 @@ function AdminDashboard() {
   }, [navigate]);
 
   const handleLogout = async () => {
-    await fetch("http://localhost:5000/api/admin/logout", { method: "POST", credentials: "include" });
+    await fetch(`${API_BASE}/api/admin/logout`, { method: "POST", credentials: "include" });
     navigate("/admin-authentication");
   };
 

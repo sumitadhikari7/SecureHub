@@ -1,6 +1,7 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import {socket} from "../socket";
+import { io } from "socket.io-client";
 import "./AdminCollateralRequest.css";
 
 function AdminCollateralRequests() {
@@ -30,7 +31,7 @@ function AdminCollateralRequests() {
 
   useEffect(() => {
     // 1. Fetch real admin info
-    fetch("http://localhost:5000/api/admin/me", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/me`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -47,13 +48,13 @@ function AdminCollateralRequests() {
       });
 
     // 2. Verify stats and fetch collateral requests
-    fetch("http://localhost:5000/api/admin/stats", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/stats`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
       })
       .then(() => {
-        return fetch("http://localhost:5000/api/admin/collateral-requests", {
+        return fetch(`${API_BASE}/api/admin/collateral-requests`, {
           credentials: "include"
         });
       })
@@ -78,16 +79,22 @@ function AdminCollateralRequests() {
         return [newRequest, ...prev];
       });
     };
+    const socket = io(`${API_BASE}/admin-fraud`, {
+      withCredentials: true, forceNew: true, query: { adminFraud: "1" },
+    });
     socket.on("newCollateralRequest", handleNewCollateralRequest);
+    socket.on("collateralRequestResolved", ({ id }) => {
+      setRequests((previous) => previous.filter((request) => request.id !== id));
+    });
     return () => {
-      socket.off("newCollateralRequest", handleNewCollateralRequest);
+      socket.disconnect();
     };
   }, []);                                      
 
 
   const handleLogout = async () => {
     try {
-      await fetch("http://localhost:5000/api/admin/logout", {
+      await fetch(`${API_BASE}/api/admin/logout`, {
         method: "POST",
         credentials: "include"
       });
