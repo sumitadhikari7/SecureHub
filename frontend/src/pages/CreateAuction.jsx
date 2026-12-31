@@ -1,3 +1,4 @@
+import { API_BASE } from "../config.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast, { Toaster } from "react-hot-toast";
@@ -5,8 +6,6 @@ import auctionOptions from "../../../shared/auctionOptions.json";
 import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
 import "./CreateAuction.css";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function CreateAuction() {
   const navigate = useNavigate();

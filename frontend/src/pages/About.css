@@ -1,11 +1,11 @@
 .about-page {
   min-height: 100vh;
-  background-color: #eceff1;
+  background-color: var(--ui-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 40px 30px;
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--ui-sans);
 }
 
 .about-header {
@@ -15,13 +15,13 @@
 }
 
 .about-header h1 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 34px;
   margin-bottom: 8px;
 }
 
 .about-header p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
   line-height: 1.6;
 }
@@ -33,19 +33,19 @@
   padding: 30px;
   border-radius: 12px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.08);
-  border-top: 5px solid #1e293b;
+  border-top: 5px solid var(--ui-ink);
   text-align: center;
   margin-bottom: 40px;
 }
 
 .about-mission h2 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 22px;
   margin-bottom: 12px;
 }
 
 .about-mission p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
   line-height: 1.7;
   max-width: 700px;
@@ -66,7 +66,7 @@
   padding: 25px 20px;
   border-radius: 12px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.08);
-  border-top: 5px solid #1e293b;
+  border-top: 5px solid var(--ui-ink);
   text-align: center;
 }
 
@@ -76,13 +76,13 @@
 }
 
 .feature-card h3 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 17px;
   margin-bottom: 8px;
 }
 
 .feature-card p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -95,13 +95,13 @@
 }
 
 .security-section h2 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 24px;
   margin-bottom: 8px;
 }
 
 .security-intro {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
   margin-bottom: 25px;
 }
@@ -124,7 +124,7 @@
 }
 
 .trust-badge {
-  background-color: #1e293b;
+  background-color: var(--ui-primary);
   color: white;
   font-weight: 700;
   font-size: 14px;
@@ -138,13 +138,13 @@
 }
 
 .trust-card h4 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 15px;
   margin-bottom: 4px;
 }
 
 .trust-card p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -152,7 +152,7 @@
 .about-cta {
   width: 100%;
   max-width: 900px;
-  background-color: #1e293b;
+  background-color: var(--ui-primary);
   color: white;
   padding: 40px 30px;
   border-radius: 12px;
@@ -172,7 +172,7 @@
 
 .about-cta button {
   background-color: white;
-  color: #1e293b;
+  color: var(--ui-ink);
   border: none;
   padding: 14px 32px;
   border-radius: 6px;
@@ -183,7 +183,7 @@
 }
 
 .about-cta button:hover {
-  background-color: #eceff1;
+  background-color: var(--ui-bg);
 }
 
 @media (max-width: 992px) {
@@ -201,4 +201,39 @@
   .about-header h1 {
     font-size: 28px;
   }
+}
+
+.about-header h1,
+.about-mission h2,
+.security-section h2,
+.about-cta h2 {
+  font-family: var(--ui-display);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.about-page {
+  padding: clamp(1.2rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem);
+}
+
+.about-header h1 {
+  font-size: clamp(2.25rem, 5vw, 4rem);
+}
+
+.about-page :is(.about-mission, .feature-card, .trust-card) {
+  border: 1px solid var(--ui-line);
+  border-radius: 0.9rem;
+  box-shadow: var(--ui-shadow);
+}
+
+.about-page .feature-card {
+  padding: clamp(1rem, 3vw, 1.7rem);
+}
+
+.about-page .feature-icon {
+  color: var(--ui-primary);
+}
+
+.about-page .about-cta {
+  background: linear-gradient(105deg, var(--ui-header), var(--ui-primary));
 }

@@ -1,3 +1,4 @@
+import { API_BASE } from "../config.js";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { FiArrowDown, FiArrowUpRight, FiClock, FiPackage, FiSearch, FiStar } from "react-icons/fi";
@@ -8,10 +9,11 @@ import AuctionImage from "../components/AuctionImage";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { socket } from "../socket";
+import useAuctionRooms from "../useAuctionRooms";
 import "./BrowseAuction.css";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const { categories, conditions } = auctionOptions;
+const DEFAULT_STATUS = "open";
 const statusLabels = { active: "Live", upcoming: "Upcoming", ended: "Ended" };
 const statusOrder = { active: 0, upcoming: 1, ended: 2 };
 const formatPrice = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -29,7 +31,7 @@ function BrowseAuction() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(DEFAULT_STATUS);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [watchlistedIds, setWatchlistedIds] = useState(() => new Set());
   const [pendingIds, setPendingIds] = useState(() => new Set());
@@ -85,20 +87,7 @@ function BrowseAuction() {
     return () => controller.abort();
   }, []);
 
-  const auctionIds = auctions.map((item) => item.auction_id).join(",");
-  useEffect(() => {
-    if (!isLoggedIn || !auctionIds) return;
-    const ids = auctionIds.split(",");
-    const join = () => ids.forEach((id) => socket.emit("joinAuction", id));
-
-    if (socket.connected) join();
-    socket.on("connect", join);
-
-    return () => {
-      socket.off("connect", join);
-      if (socket.connected) ids.forEach((id) => socket.emit("leaveAuction", id));
-    };
-  }, [auctionIds, isLoggedIn]);
+  useAuctionRooms(isLoggedIn ? auctions.map((item) => item.auction_id) : []);
 
   useEffect(() => {
     function handleBidUpdate({ auction_id, current_price }) {
@@ -170,15 +159,16 @@ function BrowseAuction() {
   function clearFilters() {
     setSearchTerm("");
     setCategoryFilter("all");
-    setStatusFilter("all");
+    setStatusFilter(DEFAULT_STATUS);
   }
 
   const search = searchTerm.trim().toLowerCase();
-  const hasFilters = Boolean(search || categoryFilter !== "all" || statusFilter !== "all");
+  const hasFilters = Boolean(search || categoryFilter !== "all" || statusFilter !== DEFAULT_STATUS);
   const visibleAuctions = auctions
     .map((item) => ({ ...item, status: getStatus(item, now) }))
     .filter((item) =>
-      (statusFilter === "all" || item.status === statusFilter) &&
+      (statusFilter === "all" || item.status === statusFilter ||
+        (statusFilter === DEFAULT_STATUS && item.status !== "ended")) &&
       (categoryFilter === "all" || item.category === categoryFilter) &&
       [item.title, item.description, categories[item.category], conditions[item.item_condition]]
         .some((value) => value?.toLowerCase().includes(search))
@@ -244,6 +234,7 @@ function BrowseAuction() {
             <label>
               Status
               <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                <option value={DEFAULT_STATUS}>Live &amp; upcoming</option>
                 <option value="all">All statuses</option>
                 {Object.entries(statusLabels).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
@@ -317,7 +308,7 @@ function BrowseAuction() {
           ) : (
             <div className="market-state">
               <span className="market-state-icon"><FiPackage aria-hidden="true" /></span>
-              <h3>{hasFilters ? "No matching auctions" : "No auctions listed yet"}</h3>
+              <h3>{hasFilters ? "No matching auctions" : "No live or upcoming auctions"}</h3>
               <p>{hasFilters ? "Try another search or clear your filters." : "Seller listings will appear here as soon as they’re published."}</p>
               {hasFilters && <button type="button" onClick={clearFilters}>Clear filters</button>}
             </div>

@@ -1,11 +1,11 @@
 .create-auction {
   min-height: 100vh;
-  background-color: #f6f6ef;
+  background-color: #f3f6fc;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 40px 30px;
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--ui-sans);
 }
 
 .create-auction-hero {
@@ -14,15 +14,15 @@
 }
 
 .create-auction-hero h1 {
-  color: #172c23;
-  font-family: Georgia, serif;
+  color: #14244a;
+  font-family: var(--ui-display);
   font-weight: 400;
   font-size: 34px;
   margin-bottom: 8px;
 }
 
 .create-auction-hero p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
 }
 
@@ -33,7 +33,7 @@
   padding: 35px;
   border-radius: 12px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.08);
-  border-top: 5px solid #244a37;
+  border-top: 5px solid #1856c2;
 }
 
 .create-auction-form {
@@ -42,7 +42,7 @@
 }
 
 .create-auction-form label {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 6px;
@@ -58,13 +58,13 @@
 .create-auction-form select {
   width: 100%;
   padding: 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   font-size: 15px;
   font-family: inherit;
   transition: 0.2s;
   box-sizing: border-box;
-  color: #1e293b;
+  color: var(--ui-ink);
   background-color: white;
 }
 
@@ -76,7 +76,7 @@
 .create-auction-form textarea:focus,
 .create-auction-form select:focus {
   outline: none;
-  border-color: #1e293b;
+  border-color: var(--ui-ink);
   box-shadow: 0px 0px 4px rgba(30, 41, 59, 0.2);
 }
 
@@ -96,16 +96,16 @@
   max-height: 220px;
   object-fit: contain;
   border-radius: 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
   margin-top: 0.6rem;
 }
 
-.form-group {
+.create-auction-form .form-group {
   display: flex;
   gap: 15px;
 }
 
-.form-field {
+.create-auction-form .form-field {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -123,7 +123,7 @@
 .start-now-btn {
   align-self: flex-start;
   background-color: #eef2f7;
-  color: #1e293b;
+  color: var(--ui-ink);
   border: 1px solid #cbd5e1;
   padding: 6px 12px;
   border-radius: 6px;
@@ -139,7 +139,7 @@
 }
 
 .create-auction-form .submit-btn {
-  background-color: #244a37;
+  background-color: #1856c2;
   color: white;
   border: none;
   padding: 14px;
@@ -152,7 +152,7 @@
 }
 
 .create-auction-form .submit-btn:hover {
-  background-color: #163d2c;
+  background-color: #123f94;
 }
 
 .create-auction-form .submit-btn:disabled {
@@ -165,7 +165,7 @@
     padding: 25px;
   }
 
-  .form-group {
+  .create-auction-form .form-group {
     flex-direction: column;
     gap: 0;
   }
@@ -173,4 +173,49 @@
   .create-auction-hero h1 {
     font-size: 28px;
   }
+}
+
+.create-auction-hero h1 {
+  font-family: var(--ui-display);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.create-auction {
+  padding: clamp(1rem, 4vw, 3.5rem) clamp(1rem, 4vw, 2rem) 4rem;
+  background: var(--ui-bg);
+}
+
+.create-auction-hero h1 {
+  font-size: clamp(2.15rem, 5vw, 3.2rem);
+}
+
+.create-auction-form-section {
+  max-width: 47rem;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  border: 1px solid var(--ui-line);
+  border-radius: 1rem;
+  box-shadow: var(--ui-shadow);
+}
+
+.create-auction-form :is(input, select, textarea) {
+  background: #f8faff;
+}
+
+.create-auction-form .form-field {
+  min-width: 0;
+}
+
+.create-auction-form input[type="file"] {
+  overflow: hidden;
+}
+
+.create-auction-form input::file-selector-button {
+  margin-right: 0.65rem;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: var(--ui-soft);
+  color: var(--ui-primary);
+  cursor: pointer;
 }
