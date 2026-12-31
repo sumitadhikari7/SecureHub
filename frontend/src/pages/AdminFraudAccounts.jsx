@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import {socket} from "../socket";
+import { io } from "socket.io-client";
 import "./AdminFraudAccounts.css";
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const DURATION_PRESETS = [
   { label: "1 Day", value: 1, unit: "days" },
@@ -51,7 +53,7 @@ function AdminFraudAccounts() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/admin/me", { credentials: "include" })
+    fetch(`${API_BASE}/api/admin/me`, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Unauthorized");
         return res.json();
@@ -72,28 +74,26 @@ function AdminFraudAccounts() {
   }, [navigate]);
 
   useEffect(() => {
-  socket.on("newFraudAlert", (alert) => {
-    setAlerts((prev) => [alert, ...prev]);
-  });
-
-  socket.on("fraudAlertUpdated", (updatedAlert) => {
-    setAlerts((prev) =>
-      prev.map((a) => (a.id === updatedAlert.id ? updatedAlert : a))
-    );
-  });
-
-  return () => {
-    socket.off("newFraudAlert");
-    socket.off("fraudAlertUpdated");
-  };
-}, []);
+    const alertsSocket = io(`${API_BASE}/admin-fraud`, {
+      withCredentials: true,
+      forceNew: true,
+      query: { adminFraud: "1" },
+    });
+    alertsSocket.on("newFraudAlert", (alert) => {
+      setAlerts((previous) => previous.some(({ id }) => id === alert.id) ? previous : [alert, ...previous]);
+    });
+    alertsSocket.on("fraudAlertUpdated", (alert) => {
+      setAlerts((previous) => previous.map((item) => item.id === alert.id ? { ...item, ...alert } : item));
+    });
+    return () => alertsSocket.disconnect();
+  }, []);
 
   const fetchAlerts = async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const res = await fetch("http://localhost:5000/api/admin/fraud-alerts", {
+      const res = await fetch(`${API_BASE}/api/admin/fraud-alerts`, {
         credentials: "include",
       });
 
@@ -115,7 +115,7 @@ function AdminFraudAccounts() {
   };
 
   const handleLogout = async () => {
-    await fetch("http://localhost:5000/api/admin/logout", {
+    await fetch(`${API_BASE}/api/admin/logout`, {
       method: "POST",
       credentials: "include",
     });
@@ -167,7 +167,7 @@ function AdminFraudAccounts() {
       setActionError(null);
 
       const res = await fetch(
-        `http://localhost:5000/api/admin/fraud-alerts/${activeAlert.id}/suspend`,
+        `${API_BASE}/api/admin/fraud-alerts/${activeAlert.id}/suspend`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -201,7 +201,7 @@ function AdminFraudAccounts() {
       setActionError(null);
 
       const res = await fetch(
-        `http://localhost:5000/api/admin/fraud-alerts/${activeAlert.id}/dismiss`,
+        `${API_BASE}/api/admin/fraud-alerts/${activeAlert.id}/dismiss`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

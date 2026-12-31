@@ -640,7 +640,7 @@ if (fraudScore >= 0.65) {
 
       const io = req.app.get('io');
 
-      io.emit('newFraudAlert', {
+      io.of('/admin-fraud').emit('newFraudAlert', {
         id: insertResult.rows[0].alert_id,
         userId: bidderId,
         name: bidderInfoResult.rows[0]?.full_name ?? "Unknown",
@@ -824,7 +824,17 @@ const io = new Server(server, {
   cors: { origin: "http://localhost:5173", credentials: true },
 });
 
-io.engine.use(sessionMiddleware);
+io.engine.use((req, res, next) => {
+  const middleware = req._query?.adminFraud === '1' ? adminSessionMiddleware : sessionMiddleware;
+  middleware(req, res, next);
+});
+
+io.of('/admin-fraud').use((socket, next) => {
+  if (!socket.request.session?.adminId) return next(new Error("Admin sign-in required"));
+  next();
+}).on('connection', (socket) => {
+  socket.join(socket.request.sessionID);
+});
 
 // 🔌 Track every live socket per logged-in user_id, so we can force-kick a
 // user off the app the instant an admin suspends them, and so the
@@ -966,8 +976,10 @@ app.get('/api/admin/stats', async (req, res) => {
 
 // 🚪 ADMIN LOGOUT
 app.post('/api/admin/logout', (req, res) => {
+  const sessionId = req.sessionID;
   req.session.destroy((err) => {
     if (err) return res.status(500).json({ message: "Logout failed" });
+    io.of('/admin-fraud').in(sessionId).disconnectSockets(true);
     res.clearCookie('admin.sid'); // admin now has its own cookie, not connect.sid
     res.json({ success: true, message: "Logged out successfully" });
   });
@@ -1439,7 +1451,7 @@ app.post('/api/admin/fraud-alerts/:id/suspend', async (req, res) => {
     });
 
       const io = req.app.get('io');
-      io.emit('fraudAlertUpdated', {
+      io.of('/admin-fraud').emit('fraudAlertUpdated', {
       id: updatedAlert.rows[0].id,
       alertStatus: updatedAlert.rows[0].alertStatus,
       actionTaken: updatedAlert.rows[0].actionTaken,
@@ -1492,7 +1504,7 @@ app.post('/api/admin/fraud-alerts/:id/dismiss', async (req, res) => {
       return res.status(404).json({ message: "Pending fraud alert not found" });
     }
      const io = req.app.get('io');
-    io.emit('fraudAlertUpdated', {
+    io.of('/admin-fraud').emit('fraudAlertUpdated', {
       ...result.rows[0],
       suspensionReason: reason || null,
     });
