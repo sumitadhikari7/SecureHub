@@ -5,12 +5,15 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "ledger:deploy": "node bid-ledger/deploy.js",
+    "ledger:verify": "node bid-ledger/verify.js"
   },
   "dependencies": {
     "connect-pg-simple": "^10.0.0",
     "cors": "^2.8.6",
     "dotenv": "^16.6.1",
+    "ethers": "6.16.0",
     "express": "^4.22.2",
     "express-session": "^1.19.0",
     "multer": "^1.4.5-lts.1",
@@ -21,6 +24,7 @@
     "xyz": "^5.0.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.4"
+    "nodemon": "^3.1.4",
+    "solc": "0.8.30"
   }
 }
