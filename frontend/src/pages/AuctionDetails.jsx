@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { socket } from "../socket";
 import auctionOptions from "../../../shared/auctionOptions.json";
 import AuctionImage from "../components/AuctionImage";
+import BidHistory from "../components/BidHistory";
 import Navbar from "../components/Navbar";
 import "./AuctionDetails.css";
 // 1. IMPORT TOAST & TOASTER
@@ -330,25 +331,7 @@ function AuctionDetails() {
               </p>
             )}
 
-            {/* Recent bid history */}
-            {auction.recent_bids && auction.recent_bids.length > 0 && (
-              <div className="bid-history">
-                <h3>Recent Bids</h3>
-                <ul>
-                  {auction.recent_bids.map((bid) => (
-                    <li
-                      key={bid.bid_id ?? `${bid.bidder_name}-${bid.bid_time}`}
-                    >
-                      <span className="bidder">{bid.bidder_name}</span>
-                      <span className="amount">${bid.bid_amount}</span>
-                      <span className="time">
-                        {new Date(bid.bid_time).toLocaleString()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <BidHistory apiBase={API_BASE} auctionId={id} bids={auction.recent_bids} />
           </div>
         </div>
       </div>

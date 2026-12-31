@@ -1,0 +1,47 @@
+.bid-ledger-history li {
+  flex-wrap: wrap;
+}
+
+.bid-history .bid-anchor {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.65rem;
+  margin-top: 0.25rem;
+}
+
+.bid-anchor-badge {
+  padding: 0.25rem 0.43rem;
+  border-radius: 0.35rem;
+  background: var(--ui-soft, #edf3fd);
+  color: var(--ui-primary, #1856c2);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.bid-anchor-badge--mismatch {
+  background: #fff0ef;
+  color: #982e2a;
+}
+
+.bid-anchor-network {
+  color: var(--ui-muted, #465879);
+  font-size: 0.72rem;
+}
+
+.bid-anchor :is(a, button) {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--ui-primary, #1856c2);
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
