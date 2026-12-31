@@ -1,0 +1,18 @@
+{
+  "categories": {
+    "electronics": "Electronics",
+    "collectibles": "Collectibles",
+    "fashion-accessories": "Fashion & accessories",
+    "home-living": "Home & living",
+    "sports-outdoors": "Sports & outdoors",
+    "books-media": "Books & media",
+    "other": "Other"
+  },
+  "conditions": {
+    "new": "New",
+    "like-new": "Like new",
+    "good": "Good",
+    "fair": "Fair",
+    "parts-only": "For parts or repair"
+  }
+}
