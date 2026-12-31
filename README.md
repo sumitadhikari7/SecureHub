@@ -240,7 +240,8 @@ npm run dev
 ### 4. Database Configuration
 
 - Create a PostgreSQL database.
-- Load your SecureHub PostgreSQL schema, then apply [auction_catalog.sql](database/auction_catalog.sql) to add category and condition fields and bid lookup indexes. The migration can be rerun. Existing listings can have empty category and condition fields.
+- For a fresh database, load the [PostgreSQL schema snapshot](database/schema_latest.sql).
+- Apply [auction_catalog.sql](database/auction_catalog.sql) after loading the snapshot or to an existing SecureHub database. The migration adds category and condition fields and bid lookup indexes. It can be rerun, and existing listings can have empty category and condition fields.
 - Configure the database connection.
 - Ensure PostgreSQL and Redis are running before starting the application.
 
