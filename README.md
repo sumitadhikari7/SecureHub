@@ -199,7 +199,7 @@ cd SecureHub
 
 ```bash
 cd backend
-npm install
+npm ci
 ```
 
 Configure your backend environment variables in a `.env` file.
@@ -209,17 +209,19 @@ Example configuration:
 ```env
 PORT=5000
 
-DATABASE_URL=your_postgresql_connection_string
-
-REDIS_URL=your_redis_connection_string
-
-SESSION_SECRET=your_session_secret
-
-EMAIL_USER=your_email_address
-EMAIL_PASS=your_email_app_password
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=securehub
+DB_USER=your_database_user
+DB_PASSWORD=your_database_password
+REDIS_URL=redis://localhost:6379
+SESSION_SECRET=your_random_session_secret
+FRONTEND_URL=http://localhost:5173
+GMAIL_USER=your_gmail_address
+GMAIL_APP_PASS=your_gmail_app_password
 ```
 
-Use the exact environment variable names expected by your backend code.
+Set a persistent session secret to keep local sessions valid across restarts. Production requires a session secret and HTTPS. `ADMIN_SESSION_SECRET` can be set separately. Existing plaintext account passwords are upgraded on valid login. Provision admin accounts through a trusted database administrator.
 
 Start the backend:
 
@@ -233,14 +235,14 @@ Open another terminal:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
 ### 4. Database Configuration
 
 - Create a PostgreSQL database.
-- For a fresh database, load the [PostgreSQL schema snapshot](database/schema_latest.sql).
+- For a fresh database, load the [PostgreSQL schema snapshot](database/schema_latest.sql) with PostgreSQL 18 tools. It includes the session, collateral, and fraud review tables used by the application.
 - Apply [auction_catalog.sql](database/auction_catalog.sql) after loading the snapshot or to an existing SecureHub database. The migration adds category and condition fields and bid lookup indexes. It can be rerun, and existing listings can have empty category and condition fields.
 - Configure the database connection.
 - Ensure PostgreSQL and Redis are running before starting the application.
