@@ -8,3 +8,12 @@ backend/uploads/
 test-db.js
 test-email.js
 *.csv
+.env.*
+!.env.example
+dist/
+.dist/
+coverage/
+*.dump
+*.sql.gz
+*.backup
+*.audit-backup
