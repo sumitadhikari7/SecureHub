@@ -5,6 +5,7 @@ const cors = require('cors');
 const { Pool } = require('pg');
 const multer = require('multer');
 const path = require('path');
+const { randomUUID } = require('node:crypto');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const http = require('http');              
@@ -114,13 +115,14 @@ app.get("/api/me", (req, res) => {
 app.get("/api/debug-session", (req, res) => {
   res.json(req.session);
 });
+const uploadsDirectory = path.join(__dirname, 'uploads');
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/'),
-  filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname)),
+  destination: uploadsDirectory,
+  filename: (req, file, cb) => cb(null, randomUUID() + path.extname(file.originalname)),
 });
 const upload = multer({ storage: storage });
 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(uploadsDirectory));
 app.use('/api/auth', authRouter);
 
 // 🏁 DASHBOARD
