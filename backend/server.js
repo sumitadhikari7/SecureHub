@@ -13,7 +13,7 @@ const http = require('http');
 const { Server } = require('socket.io');   
 
 const authRouter = require('./auth');
-const { scoreBid, computeFeatures } = require('./fraudDetection');
+const { scoreBid, computeFeatures, MODEL } = require('./fraudDetection');
 const { categories, conditions } = require('../shared/auctionOptions.json');
 
 const app = express();
@@ -541,9 +541,9 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
       [bidAmount, bidderId]
     );
 
-    await client.query(
+    const bidResult = await client.query(
       `INSERT INTO bids (auction_id, bidder_id, bid_amount, bid_time)
-       VALUES ($1, $2, $3, clock_timestamp())`,
+       VALUES ($1, $2, $3, clock_timestamp()) RETURNING bid_id`,
       [id, bidderId, bidAmount]
     );
 
@@ -578,78 +578,12 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
 
     res.json({ success: true, newBalance: newBalanceResult.rows[0].balance });
 
-    // Fraud scoring happens AFTER the response is sent and outside the bid
-    // transaction — a scoring error or slow query here must never block or
-    // fail an actual bid. See fraudDetection.js for the model and caveats.
-(async () => {
-  try {
-    const features = await computeFeatures(pool, {
+    // Scoring is independent of bid acceptance and collateral.
+    evaluateBid(io, {
       auctionId: Number(id),
-      bidderId
-    });
-
-    if (!features) return;
-
-    const fraudScore = scoreBid(features);
-
-    // Debug logs
-    console.log("=================================");
-    console.log("FRAUD DETECTION");
-    console.log("Bidder:", bidderId);
-    console.log("Auction:", id);
-    console.log("Features:", features);
-    console.log("Risk score:", fraudScore);
-    console.log(
-      "Prediction:",
-      fraudScore >= 0.65 ? "Fraudulent" : "Normal"
-    );
-    console.log("=================================");
-
-if (fraudScore >= 0.65) {
-  const prediction = "Fraudulent";
-
-  const insertResult = await pool.query(
-    `INSERT INTO fraud_alerts
-      (user_id, auction_id, risk_score, prediction, alert_status, features, created_at)
-     VALUES
-      ($1, $2, $3, $4, 'pending', $5, NOW())
-     RETURNING alert_id, created_at`,
-    [bidderId, id, fraudScore, prediction, JSON.stringify(features)]
-  );
-
-      const bidderInfoResult = await pool.query(
-        `SELECT full_name, email FROM users WHERE user_id = $1`,
-        [bidderId]
-      );
-      const auctionTitleResult = await pool.query(
-        `SELECT title FROM auctions WHERE auction_id = $1`,
-        [id]
-      );
-
-      const io = req.app.get('io');
-
-      io.of('/admin-fraud').emit('newFraudAlert', {
-        id: insertResult.rows[0].alert_id,
-        userId: bidderId,
-        name: bidderInfoResult.rows[0]?.full_name ?? "Unknown",
-        email: bidderInfoResult.rows[0]?.email ?? "",
-        auctionId: Number(id),
-        auctionTitle: auctionTitleResult.rows[0]?.title ?? `Auction #${id}`,
-        riskScore: fraudScore,
-        prediction,
-        alertStatus: 'pending',
-        actionTaken: null,
-        suspendedUntil: null,
-        createdAt: insertResult.rows[0].created_at,
-      });
-
-      console.log("🚨 FRAUD ALERT CREATED");
-    }
-
-  } catch (fraudErr) {
-    console.error("Fraud scoring error:", fraudErr.message);
-  }
-})();
+      bidderId,
+      bidId: bidResult.rows[0].bid_id,
+    }).catch((error) => console.error("Fraud scoring failed:", error));
 
   } catch (err) {
     await client.query('ROLLBACK');
@@ -659,6 +593,44 @@ if (fraudScore >= 0.65) {
     client.release();
   }
 });
+
+async function evaluateBid(io, bid) {
+  const features = await computeFeatures(pool, bid);
+  if (!features) return;
+
+  const riskScore = scoreBid(features);
+  if (riskScore < MODEL.threshold) return;
+
+  const prediction = "Possible shill bidding";
+  const result = await pool.query(
+    `WITH alert AS (
+        INSERT INTO fraud_alerts (user_id, auction_id, risk_score, prediction, alert_status, features)
+        VALUES ($1, $2, $3, $4, 'pending', $5)
+        RETURNING alert_id, risk_score, created_at
+     )
+     SELECT alert.*, users.full_name, users.email, auctions.title
+     FROM alert
+     JOIN users ON users.user_id = $1
+     JOIN auctions ON auctions.auction_id = $2`,
+    [bid.bidderId, bid.auctionId, riskScore, prediction, JSON.stringify(features)]
+  );
+
+  const alert = result.rows[0];
+  io.of('/admin-fraud').emit('newFraudAlert', {
+    id: alert.alert_id,
+    userId: bid.bidderId,
+    name: alert.full_name,
+    email: alert.email,
+    auctionId: bid.auctionId,
+    auctionTitle: alert.title,
+    riskScore: Number(alert.risk_score),
+    prediction,
+    alertStatus: 'pending',
+    actionTaken: null,
+    suspendedUntil: null,
+    createdAt: alert.created_at,
+  });
+}
 
 app.get('/api/users/:userId/bids', async (req, res) => {
   try {
