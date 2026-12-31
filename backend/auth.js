@@ -1,3 +1,4 @@
+const { establishSession, endSession } = require('./sessionLifecycle');
 const express = require('express');
 const router = express.Router();
 const { Pool } = require('pg');
@@ -311,9 +312,11 @@ router.post('/verify-otp', async (req, res) => {
       });
     }
 
-    req.session.userId = user.user_id;
-    req.session.userName = user.full_name;
-    req.session.email = user.email;
+    await establishSession(req, {
+      userId: user.user_id,
+      userName: user.full_name,
+      email: user.email,
+    });
 
     res.status(200).json({
       message: "Access granted.",
@@ -351,12 +354,16 @@ router.get("/me", (req, res) => {
   });
 });
 
-router.post('/logout', (req, res) => {
-  req.session.destroy((err) => {
-    if (err) return res.status(500).json({ error: "Could not log out" });
-    res.clearCookie('connect.sid');
+router.post('/logout', async (req, res) => {
+  const sessionId = req.sessionID;
+  try {
+    await endSession(req, res, 'connect.sid');
+    req.app.get('io').in(`user-session:${sessionId}`).disconnectSockets(true);
     res.json({ message: "Logged out" });
-  });
+  } catch (error) {
+    console.error("User logout error:", error);
+    res.status(500).json({ error: "Could not log out" });
+  }
 });
 
 module.exports = router;

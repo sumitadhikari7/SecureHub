@@ -13,12 +13,9 @@ const http = require('http');
 const { Server } = require('socket.io');   
 
 const authRouter = require('./auth');
+const { establishSession, endSession } = require('./sessionLifecycle');
 const { scoreBid, computeFeatures, MODEL } = require('./fraudDetection');
 const { categories, conditions } = require('../shared/auctionOptions.json');
-const { enqueueBidAnchor, listBidAnchors, loadBidLedgerConfig } = require('./bid-ledger/outbox');
-const { startBidAnchorWorker } = require('./bid-ledger/worker');
-
-const bidLedgerConfig = loadBidLedgerConfig();
 
 const app = express();
 const server = http.createServer(app); 
@@ -111,15 +108,13 @@ app.use((req, res, next) => {
 
 // Auth check
 app.get("/api/me", (req, res) => {
+  res.set('Cache-Control', 'no-store');
   if (!req.session.userId) return res.status(401).json({ error: "Not logged in" });
   res.json({
     userId: req.session.userId,
     userName: req.session.userName,
     email: req.session.email,
   });
-});
-app.get("/api/debug-session", (req, res) => {
-  res.json(req.session);
 });
 const uploadsDirectory = path.join(__dirname, 'uploads');
 const storage = multer.diskStorage({
@@ -428,15 +423,7 @@ app.get('/api/auctions/:id', async (req, res) => {
     if (auctionResult.rows.length === 0) return res.status(404).json({ error: "Not found" });
 
     const topBid = await pool.query(`SELECT b.bid_amount, u.full_name FROM bids b JOIN users u ON u.user_id = b.bidder_id WHERE b.auction_id = $1 ORDER BY b.bid_amount DESC LIMIT 1`, [id]);
-    const history = await pool.query(
-      `SELECT b.bid_id, b.bid_amount, b.bid_time, u.full_name AS bidder_name
-       FROM bids b
-       JOIN users u ON u.user_id = b.bidder_id
-       WHERE b.auction_id = $1
-       ORDER BY b.bid_id DESC
-       LIMIT 5`,
-      [id]
-    );
+    const history = await pool.query(`SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name FROM bids b JOIN users u ON u.user_id = b.bidder_id WHERE b.auction_id = $1 ORDER BY b.bid_time DESC LIMIT 5`, [id]);
 
     const bidCountResult = await pool.query(
       `SELECT COUNT(*)::int AS count FROM bids WHERE auction_id = $1`,
@@ -452,21 +439,6 @@ app.get('/api/auctions/:id', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/auctions/:id/bid-anchors', async (req, res) => {
-  const auctionId = Number(req.params.id);
-  res.set('Cache-Control', 'private, no-store');
-  if (!Number.isInteger(auctionId) || auctionId < 1 || auctionId > 2147483647) {
-    return res.status(400).json({ message: "Invalid auction ID" });
-  }
-
-  try {
-    res.json(await listBidAnchors(pool, auctionId, req.session.userId));
-  } catch (error) {
-    console.error("Could not load bid receipts:", error.code || error.name);
-    res.status(500).json({ message: "Could not load bid receipts" });
   }
 });
 
@@ -570,22 +542,17 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
 
     const bidResult = await client.query(
       `INSERT INTO bids (auction_id, bidder_id, bid_amount, bid_time)
-       VALUES ($1, $2, $3, clock_timestamp())
-       RETURNING bid_id, auction_id, bidder_id, bid_amount,
-                 to_char(bid_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS accepted_at`,
+       VALUES ($1, $2, $3, clock_timestamp()) RETURNING bid_id`,
       [id, bidderId, bidAmount]
     );
 
-    const acceptedBid = bidResult.rows[0];
-    if (bidLedgerConfig) await enqueueBidAnchor(client, acceptedBid, bidLedgerConfig);
-
     await client.query(
       `UPDATE auctions SET current_price = $1 WHERE auction_id = $2`,
-      [acceptedBid.bid_amount, id]
+      [bidAmount, id]
     );
 
     const historyResult = await client.query(
-      `SELECT b.bid_id, b.bid_amount, b.bid_time, u.full_name AS bidder_name, COUNT(*) OVER ()::int AS bid_count
+      `SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name, COUNT(*) OVER ()::int AS bid_count
        FROM bids b
        JOIN users u ON u.user_id = b.bidder_id
        WHERE b.auction_id = $1
@@ -598,13 +565,13 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     const io = req.app.get('io');
     io.to(`auction:${id}`).emit('bidUpdate', {
       auction_id: Number(id),
-      current_price: Number(acceptedBid.bid_amount),
+      current_price: bidAmount,
       bidder_id: bidderId,
       highest_bidder: bidderResult.rows[0].full_name,
-      highest_bid: Number(acceptedBid.bid_amount),
+      highest_bid: bidAmount,
       bid_count: historyResult.rows[0].bid_count,
-      recent_bids: historyResult.rows.map(({ bid_id, bid_amount, bid_time, bidder_name }) => ({
-        bid_id, bid_amount, bid_time, bidder_name,
+      recent_bids: historyResult.rows.map(({ bid_amount, bid_time, bidder_name }) => ({
+        bid_amount, bid_time, bidder_name,
       })),
     });
 
@@ -614,7 +581,7 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     evaluateBid(io, {
       auctionId: Number(id),
       bidderId,
-      bidId: acceptedBid.bid_id,
+      bidId: bidResult.rows[0].bid_id,
     }).catch((error) => console.error("Fraud scoring failed:", error));
 
   } catch (err) {
@@ -664,9 +631,15 @@ async function evaluateBid(io, bid) {
   });
 }
 
-app.get('/api/users/:userId/bids', async (req, res) => {
+async function listMyBids(req, res) {
+  const userId = req.session.userId;
+  if (!userId) return res.status(401).json({ error: "Not logged in" });
+  if (req.params.userId && req.params.userId !== String(userId)) {
+    return res.status(403).json({ error: "You can only view your own bids." });
+  }
+  res.set('Cache-Control', 'no-store');
+
   try {
-    const { userId } = req.params;
 
     const query = `
       SELECT
@@ -693,6 +666,7 @@ app.get('/api/users/:userId/bids', async (req, res) => {
         title: row.title,
         image_url: row.image_url,
         my_bid: row.my_bid,
+        current_price: row.current_price,
         current_bid: row.current_price || row.starting_price,
         end_time: row.end_time,
         auction_status: row.auction_status,
@@ -705,18 +679,10 @@ app.get('/api/users/:userId/bids', async (req, res) => {
     console.error("Failed to fetch user's bids:", err);
     res.status(500).json({ error: err.message });
   }
-});
+}
 
-app.get('/api/my-bids', async(req,res)=>{
-  if(!req.session.userId) return res.status(401).json({ error:"Not logged in" });
-
-  const result = await pool.query(
-    `SELECT a.auction_id, a.title, a.image_url, a.current_price, a.end_time, MAX(b.bid_amount) AS my_bid 
-     FROM bids b JOIN auctions a ON a.auction_id=b.auction_id WHERE b.bidder_id=$1 GROUP BY a.auction_id`,
-    [req.session.userId]
-  );
-  res.json(result.rows);
-});
+app.get('/api/my-bids', listMyBids);
+app.get('/api/users/:userId/bids', listMyBids);
 
 // 👤 GET PROFILE
 app.get('/api/profile/:userId', async (req, res) => {
@@ -864,6 +830,7 @@ function forceLogoutUser(userId, payload) {
 io.on('connection', (socket) => {
   const userId = socket.request.session?.userId;
   trackSocket(userId, socket);
+  if (userId) socket.join(`user-session:${socket.request.sessionID}`);
 
   socket.on('joinAuction', (auctionId) => {
     const uid = socket.request.session?.userId;
@@ -931,13 +898,8 @@ app.post('/api/admin/login', async (req, res) => {
     if (adminResult.rows.length === 0) return res.status(401).json({ message: "Invalid admin credentials" });
 
     const admin = adminResult.rows[0];
-    req.session.adminId = admin.admin_id;
-    req.session.adminEmail = admin.email;
-
-    req.session.save((err) => {
-      if (err) return res.status(500).json({ message: "Session save failed" });
-      res.json({ success: true, message: "Admin login successful" });
-    });
+    await establishSession(req, { adminId: admin.admin_id, adminEmail: admin.email });
+    res.json({ success: true, message: "Admin login successful" });
   } catch (err) {
     console.error("Admin login error:", err);
     res.status(500).json({ message: "Server error during login" });
@@ -967,14 +929,16 @@ app.get('/api/admin/stats', async (req, res) => {
 });
 
 // 🚪 ADMIN LOGOUT
-app.post('/api/admin/logout', (req, res) => {
+app.post('/api/admin/logout', async (req, res) => {
   const sessionId = req.sessionID;
-  req.session.destroy((err) => {
-    if (err) return res.status(500).json({ message: "Logout failed" });
+  try {
+    await endSession(req, res, 'admin.sid');
     io.of('/admin-fraud').in(sessionId).disconnectSockets(true);
-    res.clearCookie('admin.sid'); // admin now has its own cookie, not connect.sid
     res.json({ success: true, message: "Logged out successfully" });
-  });
+  } catch (error) {
+    console.error("Admin logout error:", error);
+    res.status(500).json({ message: "Logout failed" });
+  }
 });
 
 // 👥 GET ALL USERS FOR ADMIN
@@ -1295,6 +1259,7 @@ app.post('/api/admin/collateral-requests/:id/reject', async (req, res) => {
 
 // 👤 GET CURRENT ADMIN SESSION INFO
 app.get('/api/admin/me', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   if (!req.session.adminId) {
     return res.status(401).json({ message: "Unauthorized" });
   }
@@ -1512,5 +1477,4 @@ app.post('/api/admin/fraud-alerts/:id/dismiss', async (req, res) => {
 });
 
 app.set('io', io);
-if (bidLedgerConfig) startBidAnchorWorker(pool, bidLedgerConfig);
 server.listen(5000, () => console.log("🚀 Server running on port 5000!"));
