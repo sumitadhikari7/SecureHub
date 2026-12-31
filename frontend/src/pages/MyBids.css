@@ -1,11 +1,11 @@
 .mybids-page {
   min-height: 100vh;
-  background-color: #eceff1;
+  background-color: var(--ui-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 40px 30px;
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--ui-sans);
 }
 
 .mybids-header {
@@ -14,13 +14,13 @@
 }
 
 .mybids-header h1 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 34px;
   margin-bottom: 8px;
 }
 
 .mybids-header p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
 }
 
@@ -35,13 +35,13 @@
 .mybids-search-filter input,
 .mybids-search-filter select {
   padding: 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   font-size: 15px;
   font-family: inherit;
   transition: 0.2s;
   box-sizing: border-box;
-  color: #1e293b;
+  color: var(--ui-ink);
   background-color: white;
 }
 
@@ -57,7 +57,7 @@
 .mybids-search-filter input:focus,
 .mybids-search-filter select:focus {
   outline: none;
-  border-color: #1e293b;
+  border-color: var(--ui-ink);
   box-shadow: 0px 0px 4px rgba(30, 41, 59, 0.2);
 }
 
@@ -74,7 +74,7 @@
   padding: 20px;
   border-radius: 12px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.08);
-  border-top: 5px solid #1e293b;
+  border-top: 5px solid var(--ui-ink);
   display: flex;
   flex-direction: column;
 }
@@ -84,26 +84,26 @@
   max-height: 180px;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
   margin-bottom: 12px;
 }
 
 .mybids-card h3 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 17px;
   margin-bottom: 6px;
 }
 
 .mybids-card h2 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 22px;
   margin-bottom: 8px;
 }
 
 .mybids-card .status {
   align-self: flex-start;
-  background-color: #eceff1;
-  color: #1e293b;
+  background-color: var(--ui-bg);
+  color: var(--ui-ink);
   font-size: 12px;
   font-weight: 600;
   padding: 4px 10px;
@@ -128,7 +128,7 @@
 
 .mybids-card .status.lost {
   background-color: #f1f5f9;
-  color: #64748b;
+  color: var(--ui-muted);
 }
 
 .mybids-card .dates {
@@ -142,11 +142,11 @@
 }
 
 .mybids-card .dates strong {
-  color: #64748b;
+  color: var(--ui-muted);
 }
 
 .mybids-card button {
-  background-color: #1e293b;
+  background-color: var(--ui-primary);
   color: white;
   border: none;
   padding: 14px;
@@ -159,10 +159,10 @@
 }
 
 .mybids-card button:hover {
-  background-color: #334155;
+  background-color: var(--ui-primary-hover);
 }
 
-.error-message {
+.mybids-page .error-message {
   color: #dc2626;
 }
 
@@ -184,4 +184,40 @@
   .mybids-header h1 {
     font-size: 28px;
   }
+}
+
+.mybids-header h1 {
+  font-family: var(--ui-display);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.mybids-page {
+  padding: clamp(1.2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2rem) 4rem;
+}
+
+.mybids-page :is(.mybids-search-filter, .mybids-grid) {
+  max-width: 72rem;
+}
+
+.mybids-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.mybids-card {
+  min-width: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 0.9rem;
+  box-shadow: var(--ui-shadow);
+  overflow-wrap: anywhere;
+}
+
+.mybids-image {
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  background: var(--ui-soft);
+}
+
+.mybids-page .mybids-search-filter :is(input, select) {
+  min-width: 0;
 }

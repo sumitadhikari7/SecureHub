@@ -1,6 +1,8 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { socket } from "../socket";
+import useAuctionRooms from "../useAuctionRooms";
 import AuctionImage from "../components/AuctionImage";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -19,10 +21,8 @@ function MyBids() {
   useEffect(() => {
     const fetchBids = async () => {
       try {
-        const userId = localStorage.getItem("userId");
-
         const response = await fetch(
-          `http://localhost:5000/api/users/${userId}/bids`,
+          `${API_BASE}/api/my-bids`,
           {
             credentials: "include",
           }
@@ -46,15 +46,7 @@ function MyBids() {
     fetchBids();
   }, []);
 
-    useEffect(() => {
-    if (!bids.length) return;
-
-    bids.forEach((b) => socket.emit("joinAuction", b.auction_id));
-
-    return () => {
-      bids.forEach((b) => socket.emit("leaveAuction", b.auction_id));
-    };
-  }, [bids]);
+    useAuctionRooms(bids.map((item) => item.auction_id));
 
   useEffect(() => {
     const handleBidUpdate = ({ auction_id, current_price }) => {

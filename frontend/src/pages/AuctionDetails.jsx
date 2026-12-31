@@ -1,6 +1,8 @@
+import { API_BASE } from "../config.js";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { socket } from "../socket";
+import useAuctionRooms from "../useAuctionRooms";
 import auctionOptions from "../../../shared/auctionOptions.json";
 import AuctionImage from "../components/AuctionImage";
 import BidHistory from "../components/BidHistory";
@@ -8,8 +10,6 @@ import Navbar from "../components/Navbar";
 import "./AuctionDetails.css";
 // 1. IMPORT TOAST & TOASTER
 import toast, { Toaster } from "react-hot-toast";
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function AuctionDetails() {
   const { id } = useParams();
@@ -62,15 +62,7 @@ function AuctionDetails() {
     };
   }, [id]);
 
-  useEffect(() => {
-    if (!id) return;
-
-    socket.emit("joinAuction", id);
-
-    return () => {
-      socket.emit("leaveAuction", id);
-    };
-  }, [id]);
+  useAuctionRooms(id ? [id] : []);
 
   useEffect(() => {
     const handleBidUpdate = (payload) => {
