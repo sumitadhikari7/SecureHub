@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { socket } from "../socket";
+import auctionOptions from "../../../shared/auctionOptions.json";
 import AuctionImage from "../components/AuctionImage";
 import Navbar from "../components/Navbar";
 import "./AuctionDetails.css";
@@ -226,6 +227,14 @@ function AuctionDetails() {
             </span>
 
             <h1>{auction.title}</h1>
+            {(auction.category || auction.item_condition) && (
+              <p className="auction-details-specs">
+                {[
+                  auctionOptions.categories[auction.category],
+                  auctionOptions.conditions[auction.item_condition],
+                ].filter(Boolean).join(" · ")}
+              </p>
+            )}
             <p className="description">{auction.description}</p>
 
             <div className="price-block">
