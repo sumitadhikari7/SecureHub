@@ -1,11 +1,11 @@
 .collateral-page {
   min-height: 100vh;
-  background-color: #eceff1;
+  background-color: var(--ui-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 40px 30px;
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--ui-sans);
 }
 
 .collateral-header {
@@ -14,13 +14,13 @@
 }
 
 .collateral-header h1 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 34px;
   margin-bottom: 8px;
 }
 
 .collateral-header p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
 }
 
@@ -33,7 +33,7 @@
   background-color: white;
   padding: 6px;
   border-radius: 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
 }
 
 .collateral-tabs .tab {
@@ -41,7 +41,7 @@
   padding: 14px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
   font-weight: 600;
   border-radius: 6px;
@@ -50,11 +50,11 @@
 }
 
 .collateral-tabs .tab:hover {
-  background-color: #eceff1;
+  background-color: var(--ui-bg);
 }
 
 .collateral-tabs .tab.active {
-  background-color: #1e293b;
+  background-color: var(--ui-primary);
   color: white;
 }
 
@@ -65,13 +65,13 @@
   padding: 36px;
   border-radius: 12px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.08);
-  border-top: 5px solid #1e293b;
+  border-top: 5px solid var(--ui-ink);
 }
 
-.status {
+.collateral-page .status {
   display: inline-block;
-  background-color: #eceff1;
-  color: #1e293b;
+  background-color: var(--ui-bg);
+  color: var(--ui-ink);
   font-size: 12px;
   font-weight: 600;
   padding: 4px 10px;
@@ -79,7 +79,7 @@
   margin-bottom: 12px;
 }
 
-.status.success {
+.collateral-page .status.success {
   background-color: #dcfce7;
   color: #166534;
 }
@@ -89,18 +89,18 @@
 }
 
 .remaining-amount {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 46px;
   margin-bottom: 4px;
 }
 
 .sub-label {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 14px;
   margin-bottom: 24px;
 }
 
-.stats-row {
+.collateral-page .stats-row {
   display: flex;
   justify-content: space-between;
   gap: 15px;
@@ -108,18 +108,18 @@
   padding-top: 20px;
 }
 
-.stat {
+.collateral-page .stat {
   flex: 1;
 }
 
-.stat-label {
+.collateral-page .stat-label {
   color: #94a3b8;
   font-size: 13px;
   margin-bottom: 4px;
 }
 
 .collateral-stat-value {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 20px;
   font-weight: 600;
 }
@@ -138,7 +138,7 @@
 }
 
 .load-form label {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 6px;
@@ -151,11 +151,11 @@
 
 .load-form input {
   padding: 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   font-size: 15px;
   font-family: inherit;
-  color: #1e293b;
+  color: var(--ui-ink);
   background-color: white;
   box-sizing: border-box;
   transition: 0.2s;
@@ -163,13 +163,13 @@
 
 .load-form input:focus {
   outline: none;
-  border-color: #1e293b;
+  border-color: var(--ui-ink);
   box-shadow: 0px 0px 4px rgba(30, 41, 59, 0.2);
 }
 
 .send-request-btn {
   margin-top: 22px;
-  background-color: #1e293b;
+  background-color: var(--ui-primary);
   color: white;
   border: none;
   padding: 14px;
@@ -181,7 +181,7 @@
 }
 
 .send-request-btn:hover {
-  background-color: #334155;
+  background-color: var(--ui-primary-hover);
 }
 
 .helper-text {
@@ -215,7 +215,7 @@
 }
 
 .qr-label {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 12px;
@@ -226,8 +226,8 @@
   max-width: 170px;
   aspect-ratio: 1 / 1;
   height: auto;
-  background-color: #eceff1;
-  border: 1px solid #d1d5db;
+  background-color: var(--ui-bg);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   box-sizing: border-box;
   padding: 0;
@@ -246,13 +246,13 @@
 }
 
 .account-detail {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 13px;
   margin: 2px 0;
 }
 
 .account-detail strong {
-  color: #1e293b;
+  color: var(--ui-ink);
 }
 
 .confirmation {
@@ -261,7 +261,7 @@
 }
 
 .confirmation h2 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 24px;
   margin-bottom: 10px;
 }
@@ -272,11 +272,11 @@
   margin-right: auto;
 }
 
-.secondary-btn {
+.collateral-page .secondary-btn {
   margin-top: 10px;
   background-color: white;
-  color: #1e293b;
-  border: 1px solid #d1d5db;
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-line);
   padding: 12px 20px;
   border-radius: 6px;
   font-size: 14px;
@@ -285,8 +285,8 @@
   transition: 0.2s;
 }
 
-.secondary-btn:hover {
-  background-color: #eceff1;
+.collateral-page .secondary-btn:hover {
+  background-color: var(--ui-bg);
 }
 
 @media (max-width: 768px) {
@@ -309,5 +309,48 @@
 
   .qr-box {
     max-width: 160px;
+  }
+}
+
+.collateral-header h1,
+.collateral-page .remaining-amount {
+  font-family: var(--ui-display);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.collateral-page {
+  padding: clamp(1.2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2rem) 4rem;
+}
+
+.collateral-tabs {
+  flex-wrap: wrap;
+  border: 1px solid var(--ui-line);
+}
+
+.collateral-summary-card {
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--ui-line);
+  border-radius: 1rem;
+  box-shadow: var(--ui-shadow);
+}
+
+.collateral-page .stats-row {
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+
+.collateral-page :is(.load-form, .qr-group, .qr-section, .stat) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 35rem) {
+  .collateral-page .qr-group {
+    flex-direction: column;
+  }
+
+  .collateral-page .qr-group .qr-section {
+    width: 100%;
   }
 }

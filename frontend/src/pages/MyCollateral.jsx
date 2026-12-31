@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable preserve-caught-error */
+import { API_BASE } from "../config.js";
 import { useState, useEffect } from "react";
 import {socket} from "../socket";
 import Navbar from "../components/Navbar";
@@ -32,7 +33,7 @@ function MyCollateral() {
         setLoadingBalance(true);
 
         // Get currently logged-in user
-        const res = await fetch("http://localhost:5000/api/me", {
+        const res = await fetch(`${API_BASE}/api/me`, {
           credentials: "include",
         });
 
@@ -61,7 +62,7 @@ function MyCollateral() {
 
         // Fetch user's profile and balance
         const profileRes = await fetch(
-          `http://localhost:5000/api/profile/${user.userId}`,
+          `${API_BASE}/api/profile/${user.userId}`,
           {
             credentials: "include",
           }
@@ -121,32 +122,18 @@ function MyCollateral() {
     fetchBalance();
   }, [activeTab]);
 
-    useEffect(() => {
-    const fetchUserId = async () => {
-      const res = await fetch("http://localhost:5000/api/me", {
-        credentials: "include",
-      });
-      const user = await res.json();
-      if (user.userId) {
-        socket.emit("join-user-room", user.userId);
+  useEffect(() => {
+    function handleCollateralUpdated({ newBalance }) {
+      const remaining = Number(newBalance);
+      setAccount((previous) => ({
+        totalCollateral: remaining + previous.used,
+        used: previous.used,
+        remaining,
+      }));
+    }
 
-      socket.on("collateral-updated", (data) => {
-        const newRemaining = Number(data.newBalance);
-
-        setAccount((prev) => ({
-          totalCollateral: newRemaining + prev.used,
-          used: prev.used,
-          remaining: newRemaining,
-        }));
-      });
-      }
-    };
-
-    fetchUserId();
-
-    return () => {
-      socket.off("collateral-updated");
-    };
+    socket.on("collateral-updated", handleCollateralUpdated);
+    return () => socket.off("collateral-updated", handleCollateralUpdated);
   }, []);
 
   // ==========================================
@@ -170,7 +157,7 @@ function MyCollateral() {
       setErrorMsg("");
 
       const res = await fetch(
-        "http://localhost:5000/api/user/collateral-request",
+        `${API_BASE}/api/user/collateral-request`,
         {
           method: "POST",
           headers: {

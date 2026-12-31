@@ -1,3 +1,5 @@
+import { API_BASE } from "../config.js";
+import { socket } from "../socket";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
@@ -5,8 +7,6 @@ import "./Profile.css";
 import Footer from "../components/Footer";
 // 1. IMPORT TOAST & TOASTER
 import toast, { Toaster } from "react-hot-toast";
-
-const API_BASE = "http://localhost:5000";
 
 function Profile() {
   const navigate = useNavigate();
@@ -43,7 +43,7 @@ function Profile() {
 
   const fetchProfile = async () => {
     try {
-      const response = await fetch(`${API_BASE}/api/profile/${userId}`);
+      const response = await fetch(`${API_BASE}/api/profile/${userId}`, { credentials: "include" });
       const data = await response.json();
 
       if (!response.ok) {
@@ -199,14 +199,17 @@ function Profile() {
             onClick={async () => {
               toast.dismiss(t.id);
               try {
-                await fetch(`${API_BASE}/api/auth/logout`, {
+                const response = await fetch(`${API_BASE}/api/auth/logout`, {
                   method: "POST",
                   credentials: "include",
                 });
-              } catch (err) {
-                console.error("Logout failed:", err);
+                if (!response.ok && response.status !== 401) throw new Error("Logout failed");
+
+                socket.disconnect().connect();
+                navigate("/", { replace: true });
+              } catch {
+                toast.error("Could not log out. Please try again.");
               }
-              navigate("/", { replace: true });
             }}
           >
             Logout

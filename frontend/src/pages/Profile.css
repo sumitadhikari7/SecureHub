@@ -1,11 +1,11 @@
 .profile-page {
   min-height: 100vh;
-  background-color: #eceff1;
+  background-color: var(--ui-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 40px 30px;
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--ui-sans);
 }
 
 .profile-header {
@@ -14,13 +14,13 @@
 }
 
 .profile-header h1 {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 34px;
   margin-bottom: 8px;
 }
 
 .profile-header p {
-  color: #64748b;
+  color: var(--ui-muted);
   font-size: 15px;
 }
 
@@ -30,7 +30,7 @@
   background: white;
   border-radius: 12px;
   box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.08);
-  border-top: 5px solid #1e293b;
+  border-top: 5px solid var(--ui-ink);
   display: flex;
   overflow: hidden;
 }
@@ -38,7 +38,7 @@
 .photo-column {
   width: 260px;
   flex-shrink: 0;
-  background-color: #f8fafc;
+  background-color: var(--ui-soft);
   border-right: 1px solid #e2e8f0;
   padding: 35px 25px;
   display: flex;
@@ -58,7 +58,7 @@
   height: 100%;
   object-fit: cover;
   border-radius: 50%;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
 }
 
 .photo-placeholder {
@@ -69,7 +69,7 @@
   justify-content: center;
   text-align: center;
   border-radius: 50%;
-  border: 1px dashed #d1d5db;
+  border: 1px dashed var(--ui-line);
   color: #94a3b8;
   font-size: 13px;
   background-color: white;
@@ -79,7 +79,7 @@
 
 
 .photo-username {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 17px;
   margin-bottom: 2px;
 }
@@ -98,7 +98,7 @@
 }
 
 .choose-photo-btn {
-  background-color: #1e293b;
+  background-color: var(--ui-primary);
   color: white;
   border: none;
   padding: 12px 16px;
@@ -111,13 +111,13 @@
 }
 
 .choose-photo-btn:hover {
-  background-color: #334155;
+  background-color: var(--ui-primary-hover);
 }
 
 .remove-photo-btn {
   background-color: white;
-  color: #1e293b;
-  border: 1px solid #d1d5db;
+  color: var(--ui-ink);
+  border: 1px solid var(--ui-line);
   padding: 12px 16px;
   border-radius: 6px;
   font-size: 14px;
@@ -127,8 +127,8 @@
 }
 
 .remove-photo-btn:hover {
-  background-color: #eceff1;
-  border-color: #1e293b;
+  background-color: var(--ui-bg);
+  border-color: var(--ui-ink);
 }
 
 .details-column {
@@ -142,7 +142,7 @@
 }
 
 .profile-form label {
-  color: #1e293b;
+  color: var(--ui-ink);
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 6px;
@@ -156,36 +156,36 @@
 .profile-form input {
   width: 100%;
   padding: 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   font-size: 15px;
   font-family: inherit;
   transition: 0.2s;
   box-sizing: border-box;
-  color: #1e293b;
-  background-color: #f8fafc;
+  color: var(--ui-ink);
+  background-color: var(--ui-soft);
   cursor: not-allowed;
 }
 
 .profile-form input:focus {
   outline: none;
-  border-color: #d1d5db;
+  border-color: var(--ui-line);
   box-shadow: none;
 }
 
-.form-group {
+.profile-page .form-group {
   display: flex;
   gap: 15px;
 }
 
-.form-field {
+.profile-page .form-field {
   flex: 1;
   display: flex;
   flex-direction: column;
 }
 
-.submit-btn {
-  background-color: #1e293b;
+.profile-page .submit-btn {
+  background-color: var(--ui-primary);
   color: white;
   border: none;
   padding: 14px;
@@ -198,10 +198,10 @@
   width: 100%;
 }
 
-.submit-btn:hover {
-  background-color: #334155;
+.profile-page .submit-btn:hover {
+  background-color: var(--ui-primary-hover);
 }
-.logout-btn {
+.profile-page .logout-btn {
   background-color: white;
   color: #dc2626;
   border: 1px solid #dc2626;
@@ -216,7 +216,7 @@
   padding-top: 16px;
 }
 
-.logout-btn:hover {
+.profile-page .logout-btn:hover {
   background-color: #dc2626;
   color: white;
 }
@@ -237,7 +237,7 @@
     padding: 25px;
   }
 
-  .form-group {
+  .profile-page .form-group {
     flex-direction: column;
     gap: 0;
   }
@@ -245,4 +245,40 @@
   .profile-header h1 {
     font-size: 28px;
   }
+}
+
+.profile-header h1 {
+  font-family: var(--ui-display);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.profile-page {
+  padding: clamp(1.2rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2rem) 4rem;
+}
+
+.profile-section {
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  border: 1px solid var(--ui-line);
+  border-radius: 1rem;
+  box-shadow: var(--ui-shadow);
+}
+
+.profile-page :is(.photo-column, .details-column, .form-field) {
+  min-width: 0;
+}
+
+.profile-page .photo-column {
+  border: 1px solid var(--ui-line);
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-page .photo-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.profile-page .profile-form input {
+  max-width: 100%;
 }
