@@ -294,7 +294,7 @@ app.get('/api/watchlist', async (req, res) => {
           u.full_name AS seller_name,
           CASE
             WHEN NOW() < a.start_time THEN 'upcoming'
-            WHEN NOW() > a.end_time THEN 'ended'
+            WHEN NOW() >= a.end_time THEN 'ended'
             ELSE 'active'
           END AS status,
           true AS is_watchlisted
@@ -382,7 +382,7 @@ app.get('/api/auctions', async (req, res) => {
 
         CASE
           WHEN NOW() < a.start_time THEN 'upcoming'
-          WHEN NOW() > a.end_time THEN 'ended'
+          WHEN NOW() >= a.end_time THEN 'ended'
           ELSE 'active'
         END AS status
 
@@ -393,7 +393,7 @@ app.get('/api/auctions', async (req, res) => {
 
       ORDER BY
         CASE
-          WHEN NOW() BETWEEN a.start_time AND a.end_time THEN 1
+          WHEN NOW() >= a.start_time AND NOW() < a.end_time THEN 1
           WHEN NOW() < a.start_time THEN 2
           ELSE 3
         END,
@@ -419,7 +419,7 @@ app.get('/api/auctions', async (req, res) => {
 app.get('/api/auctions/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const auctionResult = await pool.query(`SELECT *, CASE WHEN NOW() < start_time THEN 'upcoming' WHEN NOW() > end_time THEN 'ended' ELSE 'active' END AS status FROM auctions WHERE auction_id = $1`, [id]);
+    const auctionResult = await pool.query(`SELECT *, CASE WHEN NOW() < start_time THEN 'upcoming' WHEN NOW() >= end_time THEN 'ended' ELSE 'active' END AS status FROM auctions WHERE auction_id = $1`, [id]);
     
     if (auctionResult.rows.length === 0) return res.status(404).json({ error: "Not found" });
 
@@ -486,7 +486,7 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: "Auction hasn't started yet." });
     }
-    if (now > new Date(auction.end_time)) {
+    if (now >= new Date(auction.end_time)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: "Auction has already ended." });
     }
@@ -679,7 +679,7 @@ app.get('/api/users/:userId/bids', async (req, res) => {
     const query = `
       SELECT
           a.auction_id, a.title, a.image_url, a.current_price, a.starting_price, a.start_time, a.end_time,
-          CASE WHEN NOW() < a.start_time THEN 'upcoming' WHEN NOW() > a.end_time THEN 'ended' ELSE 'active' END AS auction_status,
+          CASE WHEN NOW() < a.start_time THEN 'upcoming' WHEN NOW() >= a.end_time THEN 'ended' ELSE 'active' END AS auction_status,
           user_bid.max_amount AS my_bid, top_bid.max_amount AS highest_amount
       FROM auctions a
       JOIN (SELECT auction_id, MAX(bid_amount) AS max_amount FROM bids WHERE bidder_id = $1 GROUP BY auction_id) user_bid ON user_bid.auction_id = a.auction_id
