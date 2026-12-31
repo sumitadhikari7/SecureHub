@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { socket } from "../socket";
+import AuctionImage from "../components/AuctionImage";
 import Navbar from "../components/Navbar";
 import "./AuctionDetails.css";
 // 1. IMPORT TOAST & TOASTER
@@ -209,8 +210,8 @@ function AuctionDetails() {
         </button>
 
         <div className="auction-details-card">
-          <img
-            src={auction.image_url || "https://via.placeholder.com/500x350"}
+          <AuctionImage
+            src={auction.image_url}
             alt={auction.title}
             className="auction-details-image"
           />

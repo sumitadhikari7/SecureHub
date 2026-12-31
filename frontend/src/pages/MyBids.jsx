@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { socket } from "../socket";
+import AuctionImage from "../components/AuctionImage";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import "./MyBids.css";
@@ -165,11 +166,9 @@ function MyBids() {
                 key={item.auction_id}
               >
 
-                <img
-                  src={
-                    item.image_url ||
-                    "https://via.placeholder.com/300x200"
-                  }
+                <AuctionImage
+                  src={item.image_url}
+                  className="mybids-image"
                   alt={item.title}
                 />
 

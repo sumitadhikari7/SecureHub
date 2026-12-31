@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import AuctionImage from "../components/AuctionImage";
 import { socket } from "../socket";
 import { Link } from "react-router-dom";
 // 1. IMPORT TOAST AND TOASTER
@@ -441,12 +442,8 @@ function Dashboard() {
             {isWatchlisted ? "★" : "☆"}
           </button>
 
-          <img
-            src={
-              auction.image_url ??
-              auction.imageUrl ??
-              "https://placehold.co/300x200"
-            }
+          <AuctionImage
+            src={auction.image_url ?? auction.imageUrl}
             alt={auction.title}
             className="auction-img"
           />

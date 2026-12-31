@@ -1,0 +1,16 @@
+.auction-photo-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  min-height: 10rem;
+  padding: 1rem;
+  background: #eaece5;
+  color: #4b5b51;
+  font-size: 0.8rem;
+}
+
+.auction-photo-empty svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}

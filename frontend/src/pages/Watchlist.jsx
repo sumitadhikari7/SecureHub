@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 // 🆕 Reuses the exact same stylesheet as Dashboard so cards, buttons, the
 // modal, and the responsive breakpoints all look and behave identically.
 import "./Dashboard.css";
+import AuctionImage from "../components/AuctionImage";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { socket } from "../socket";
@@ -326,8 +327,8 @@ function Watchlist() {
             ★
           </button>
 
-          <img
-            src={auction.image_url ?? "https://placehold.co/300x200"}
+          <AuctionImage
+            src={auction.image_url}
             alt={auction.title}
             className="auction-img"
           />
