@@ -5,7 +5,7 @@ const cors = require('cors');
 const { Pool } = require('pg');
 const multer = require('multer');
 const path = require('path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes } = require('node:crypto');
 const { unlink } = require('node:fs/promises');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
@@ -14,11 +14,21 @@ const { Server } = require('socket.io');
 
 const authRouter = require('./auth');
 const { parseMoney } = require('./amounts');
+const { verifyPassword, validPassword } = require('./passwords');
 const { establishSession, endSession } = require('./sessionLifecycle');
 const { scoreBid, computeFeatures, MODEL } = require('./fraudDetection');
 const { categories, conditions } = require('../shared/auctionOptions.json');
+const { enqueueBidAnchor, listBidAnchors, loadBidLedgerConfig } = require('./bid-ledger/outbox');
+const { startBidAnchorWorker } = require('./bid-ledger/worker');
+
+const bidLedgerConfig = loadBidLedgerConfig();
 
 const app = express();
+const frontendOrigin = process.env.FRONTEND_URL || "http://localhost:5173";
+const isProduction = process.env.NODE_ENV === "production";
+const sessionSecret = process.env.SESSION_SECRET || randomBytes(32).toString("hex");
+if (isProduction && !process.env.SESSION_SECRET) throw new Error("SESSION_SECRET is required in production");
+if (isProduction) app.set("trust proxy", 1);
 const server = http.createServer(app); 
 
 const pool = new Pool({
@@ -50,12 +60,19 @@ const pool = new Pool({
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: frontendOrigin,
     credentials: true,
   })
 );
 
 app.use(express.json());
+app.use('/api', (req, res, next) => {
+  const origin = req.get('Origin');
+  if (origin && origin !== frontendOrigin && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return res.status(403).json({ error: "Request origin is not allowed" });
+  }
+  next();
+});
 
 // Session Middleware (regular users)
 const sessionMiddleware = session({
@@ -63,14 +80,15 @@ const sessionMiddleware = session({
     pool: pool,
     tableName: 'session',
   }),
-  secret: process.env.SESSION_SECRET || "super-secret-key",
+  secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
   name: 'connect.sid',
   cookie: {
     maxAge: 24 * 60 * 60 * 1000,
     httpOnly: true,
-    secure: false,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
   },
 });
 
@@ -87,14 +105,15 @@ const adminSessionMiddleware = session({
     pool: pool,
     tableName: 'session',
   }),
-  secret: process.env.ADMIN_SESSION_SECRET || process.env.SESSION_SECRET || "super-secret-admin-key",
+  secret: process.env.ADMIN_SESSION_SECRET || sessionSecret,
   resave: false,
   saveUninitialized: false,
   name: 'admin.sid',
   cookie: {
     maxAge: 8 * 60 * 60 * 1000, // 8h — admin sessions are shorter-lived by default
     httpOnly: true,
-    secure: false,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
   },
 });
 
@@ -105,6 +124,23 @@ app.use((req, res, next) => {
     return adminSessionMiddleware(req, res, next);
   }
   return sessionMiddleware(req, res, next);
+});
+
+app.use('/api', async (req, res, next) => {
+  if (!req.session?.userId) return next();
+  try {
+    const { rows } = await pool.query(
+      "SELECT user_id FROM users WHERE user_id = $1 AND (status IS DISTINCT FROM 'suspended' OR suspended_until <= NOW())",
+      [req.session.userId]
+    );
+    if (rows.length) return next();
+    const sessionId = req.sessionID;
+    await endSession(req, res, 'connect.sid');
+    req.app.get('io').in(`user-session:${sessionId}`).disconnectSockets(true);
+    return res.status(401).json({ error: "Session is no longer active" });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Auth check
@@ -118,13 +154,34 @@ app.get("/api/me", (req, res) => {
   });
 });
 const uploadsDirectory = path.join(__dirname, 'uploads');
+const imageExtensions = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
 const storage = multer.diskStorage({
   destination: uploadsDirectory,
-  filename: (req, file, cb) => cb(null, randomUUID() + path.extname(file.originalname)),
+  filename: (req, file, cb) => cb(null, randomUUID() + imageExtensions[file.mimetype]),
 });
-const upload = multer({ storage: storage });
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 12 },
+  fileFilter(req, file, callback) {
+    const error = Object.hasOwn(imageExtensions, file.mimetype) ? null : new Error("Upload a PNG, JPEG, WebP, or GIF image");
+    if (error) error.status = 400;
+    callback(error, !error);
+  },
+});
 
-app.use('/uploads', express.static(uploadsDirectory));
+app.use('/uploads', express.static(uploadsDirectory, {
+  setHeaders(res, filePath) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (!Object.values(imageExtensions).includes(path.extname(filePath).toLowerCase())) {
+      res.setHeader('Content-Disposition', 'attachment');
+    }
+  },
+}));
 app.use('/api/auth', authRouter);
 
 // 🏁 DASHBOARD
@@ -423,8 +480,16 @@ app.get('/api/auctions/:id', async (req, res) => {
     
     if (auctionResult.rows.length === 0) return res.status(404).json({ error: "Not found" });
 
-    const topBid = await pool.query(`SELECT b.bid_amount, u.full_name FROM bids b JOIN users u ON u.user_id = b.bidder_id WHERE b.auction_id = $1 ORDER BY b.bid_amount DESC LIMIT 1`, [id]);
-    const history = await pool.query(`SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name FROM bids b JOIN users u ON u.user_id = b.bidder_id WHERE b.auction_id = $1 ORDER BY b.bid_time DESC LIMIT 5`, [id]);
+    const topBid = await pool.query(`SELECT b.bid_amount, u.full_name FROM bids b JOIN users u ON u.user_id = b.bidder_id WHERE b.auction_id = $1 ORDER BY b.bid_amount DESC, b.bid_id DESC LIMIT 1`, [id]);
+    const history = await pool.query(
+      `SELECT b.bid_id, b.bid_amount, b.bid_time, u.full_name AS bidder_name
+       FROM bids b
+       JOIN users u ON u.user_id = b.bidder_id
+       WHERE b.auction_id = $1
+       ORDER BY b.bid_id DESC
+       LIMIT 5`,
+      [id]
+    );
 
     const bidCountResult = await pool.query(
       `SELECT COUNT(*)::int AS count FROM bids WHERE auction_id = $1`,
@@ -440,6 +505,21 @@ app.get('/api/auctions/:id', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/auctions/:id/bid-anchors', async (req, res) => {
+  const auctionId = Number(req.params.id);
+  res.set('Cache-Control', 'private, no-store');
+  if (!Number.isInteger(auctionId) || auctionId < 1 || auctionId > 2147483647) {
+    return res.status(400).json({ message: "Invalid auction ID" });
+  }
+
+  try {
+    res.json(await listBidAnchors(pool, auctionId, req.session.userId));
+  } catch (error) {
+    console.error("Could not load bid receipts:", error.code || error.name);
+    res.status(500).json({ message: "Could not load bid receipts" });
   }
 });
 
@@ -699,6 +779,15 @@ async function listMyBids(req, res) {
 app.get('/api/my-bids', listMyBids);
 app.get('/api/users/:userId/bids', listMyBids);
 
+app.use('/api/profile/:userId', (req, res, next) => {
+  if (!req.session?.userId) return res.status(401).json({ message: "Sign in to access your profile" });
+  if (req.params.userId !== String(req.session.userId)) {
+    return res.status(403).json({ message: "You can only access your own profile" });
+  }
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 // 👤 GET PROFILE
 app.get('/api/profile/:userId', async (req, res) => {
   const { userId } = req.params;
@@ -794,7 +883,7 @@ app.delete('/api/profile/:userId/photo', async (req, res) => {
 });
 
 const io = new Server(server, {
-  cors: { origin: "http://localhost:5173", credentials: true },
+  cors: { origin: frontendOrigin, credentials: true },
 });
 
 io.engine.use((req, res, next) => {
@@ -904,15 +993,22 @@ sweepExpiredSuspensions();
 
 // 🛡️ ADMIN LOGIN
 app.post('/api/admin/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || !validPassword(password)) {
+    return res.status(401).json({ message: "Invalid admin credentials" });
+  }
   try {
     const adminResult = await pool.query(
-      'SELECT * FROM admin WHERE email = $1 AND password = $2', 
-      [email, password]
+      'SELECT admin_id, email, password FROM admin WHERE email = $1',
+      [email]
     );
-    if (adminResult.rows.length === 0) return res.status(401).json({ message: "Invalid admin credentials" });
-
     const admin = adminResult.rows[0];
+    const credentials = await verifyPassword(password, admin?.password);
+    if (!credentials) return res.status(401).json({ message: "Invalid admin credentials" });
+    if (credentials.upgrade) {
+      await pool.query('UPDATE admin SET password = $1 WHERE admin_id = $2 AND password = $3',
+        [credentials.upgrade, admin.admin_id, admin.password]);
+    }
     await establishSession(req, { adminId: admin.admin_id, adminEmail: admin.email });
     res.json({ success: true, message: "Admin login successful" });
   } catch (err) {
@@ -976,7 +1072,8 @@ app.patch('/api/admin/users/:id/status', async (req, res) => {
   if (!req.session.adminId) return res.status(401).json({ message: "Unauthorized 🛑" });
 
   const { id } = req.params;
-  const { status } = req.body; 
+  const { status } = req.body ?? {};
+  if (!['active', 'suspended'].includes(status)) return res.status(400).json({ message: 'Invalid user status' });
 
   try {
     await pool.query(
@@ -1079,7 +1176,7 @@ app.post('/api/user/collateral-request', async (req, res) => {
 
     // Broadcast to admin dashboards so a new request appears live, no refresh.
     const io = req.app.get('io');
-    io.emit('newCollateralRequest', {
+    io.of('/admin-fraud').emit('newCollateralRequest', {
       id: insertResult.rows[0].request_id,
       userId: req.session.userId,
       name: userResult.rows[0].full_name,
@@ -1233,7 +1330,7 @@ app.post('/api/admin/collateral-requests/:id/approve', async (req, res) => {
     const io = req.app.get('io');
 
     // Tell admin dashboards this request is resolved (drop it from pending list).
-    io.emit('collateralRequestResolved', { id: Number(id), status: 'approved' });
+    io.of('/admin-fraud').emit('collateralRequestResolved', { id: Number(id), status: 'approved' });
 
     // Tell the specific user's live sockets their balance changed.
     const sockets = userSockets.get(userId);
@@ -1281,7 +1378,7 @@ app.post('/api/admin/collateral-requests/:id/reject', async (req, res) => {
     }
 
     const io = req.app.get('io');
-    io.emit('collateralRequestResolved', { id: Number(id), status: 'rejected' });
+    io.of('/admin-fraud').emit('collateralRequestResolved', { id: Number(id), status: 'rejected' });
 
     res.json({ success: true, message: "Collateral request rejected successfully!" });
   } catch (err) {
@@ -1462,11 +1559,11 @@ app.post('/api/admin/fraud-alerts/:id/suspend', async (req, res) => {
       },
     });
   } catch (err) {
-    await client.query("ROLLBACK");
+    if (client) await client.query("ROLLBACK").catch(() => {});
     console.error("Suspend from fraud alert error:", err);
     res.status(500).json({ message: "Failed to suspend account" });
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
@@ -1510,4 +1607,13 @@ app.post('/api/admin/fraud-alerts/:id/dismiss', async (req, res) => {
 });
 
 app.set('io', io);
-server.listen(5000, () => console.log("🚀 Server running on port 5000!"));
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error instanceof multer.MulterError) return res.status(400).json({ message: error.message });
+  if (error.status >= 400 && error.status < 500) return res.status(error.status).json({ message: error.message });
+  console.error("Request failed:", error.code || error.name);
+  res.status(500).json({ message: "Request failed" });
+});
+if (bidLedgerConfig) startBidAnchorWorker(pool, bidLedgerConfig);
+const port = Number(process.env.PORT || 5000);
+server.listen(port, () => console.log(`SecureHub API listening on port ${port}`));

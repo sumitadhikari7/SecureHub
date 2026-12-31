@@ -4,6 +4,10 @@ const router = express.Router();
 const { Pool } = require('pg');
 const redis = require('redis');
 const nodemailer = require('nodemailer');
+const { hashPassword, verifyPassword, validPassword } = require('./passwords');
+const { issueOtp, consumeOtp } = require('./otp');
+
+const validEmail = (email) => typeof email === 'string' && email.length <= 255 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 // Database Connection Pool
 const pool = new Pool({
@@ -15,7 +19,8 @@ const pool = new Pool({
 });
 
 // Redis Cache Client
-const redisClient = redis.createClient();
+const redisClient = redis.createClient({ url: process.env.REDIS_URL });
+redisClient.on("error", (err) => console.error("Redis error:", err.code || err.name));
 
 redisClient.connect().catch((err) => {
   console.error("Redis Connection Error:", err);
@@ -57,9 +62,9 @@ async function checkAndSyncSuspension(user) {
 // 1. REGISTER STEP 1: Send OTP to Registration Email
 // -----------------------------------------------------------------------------
 router.post('/register-otp', async (req, res) => {
-  const { email } = req.body;
+  const { email } = req.body ?? {};
 
-  if (!email) {
+  if (!validEmail(email)) {
     return res.status(400).json({ message: 'Email address is required.' });
   }
 
@@ -76,17 +81,8 @@ router.post('/register-otp', async (req, res) => {
       });
     }
 
-    // Generate 6-digit OTP
-    const generatedOtp = Math.floor(
-      100000 + Math.random() * 900000
-    ).toString();
-
-    // Store in Redis with prefix `register_otp:` for 5 minutes (300 secs)
-    await redisClient.setEx(
-      `register_otp:${email}`,
-      300,
-      generatedOtp
-    );
+    const generatedOtp = await issueOtp(redisClient, `register_otp:${email}`);
+    if (!generatedOtp) return res.status(429).json({ message: 'Wait before requesting another code.' });
 
     // Send Mail
     await transporter.sendMail({
@@ -107,7 +103,6 @@ router.post('/register-otp', async (req, res) => {
       `,
     });
 
-    console.log(`Registration OTP sent to ${email}`);
 
     res.status(200).json({
       message: 'Verification code sent to your email.',
@@ -132,17 +127,22 @@ router.post('/register', async (req, res) => {
     email,
     password,
     otp,
-  } = req.body;
+  } = req.body ?? {};
+
+  if (!validEmail(email) || !validPassword(password) || password.trim().length < 8 ||
+      typeof firstName !== 'string' || !firstName.trim() || [firstName, middleName, lastName, phone].some(
+        (value) => value != null && (typeof value !== 'string' || value.length > 100)
+      ) || (phone && phone.length > 20) ||
+      [firstName, middleName, lastName].filter(Boolean).join(' ').length > 100) {
+    return res.status(400).json({ message: 'Enter a valid name, email, and password of at least eight characters.' });
+  }
 
   if (!otp) {
     return res.status(400).json({ message: 'Verification OTP is required.' });
   }
 
   try {
-    // Retrieve OTP from Redis
-    const storedOtp = await redisClient.get(`register_otp:${email}`);
-
-    if (!storedOtp || storedOtp !== otp) {
+    if (!(await consumeOtp(redisClient, `register_otp:${email}`, otp))) {
       return res.status(400).json({
         message: 'Invalid or expired verification code.',
       });
@@ -159,11 +159,8 @@ router.post('/register', async (req, res) => {
       (full_name, email, phone_number, password, status)
       VALUES ($1, $2, $3, $4, 'active')
       `,
-      [fullName, email, phone, password]
+      [fullName, email, phone, await hashPassword(password)]
     );
-
-    // Delete registration OTP after successful user insertion
-    await redisClient.del(`register_otp:${email}`);
 
     res.status(201).json({
       message: 'Account verified & created successfully!',
@@ -187,11 +184,13 @@ router.post('/register', async (req, res) => {
 // 3. LOGIN STEP 1 - Verify Password & Send OTP
 // -----------------------------------------------------------------------------
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
-
+  const { email, password } = req.body ?? {};
+  if (!validEmail(email) || !validPassword(password)) {
+    return res.status(401).json({ message: 'Invalid email or password.' });
+  }
   try {
     const userCheck = await pool.query(
-      'SELECT * FROM users WHERE email = $1',
+      'SELECT user_id, password, status, suspended_until, suspension_reason FROM users WHERE email = $1',
       [email]
     );
 
@@ -203,7 +202,8 @@ router.post('/login', async (req, res) => {
 
     const user = userCheck.rows[0];
 
-    if (!user.password || user.password.trim() !== password.trim()) {
+    const credentials = await verifyPassword(password, user.password, { trimLegacy: true });
+    if (!credentials) {
       return res.status(401).json({
         message: 'Invalid email or password.',
       });
@@ -219,15 +219,12 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    const generatedOtp = Math.floor(
-      100000 + Math.random() * 900000
-    ).toString();
-
-    await redisClient.setEx(
-      `otp:${email}`,
-      300,
-      generatedOtp
-    );
+    if (credentials.upgrade) {
+      await pool.query('UPDATE users SET password = $1 WHERE user_id = $2 AND password = $3',
+        [credentials.upgrade, user.user_id, user.password]);
+    }
+    const generatedOtp = await issueOtp(redisClient, `otp:${email}`);
+    if (!generatedOtp) return res.status(429).json({ message: 'Wait before requesting another code.' });
 
     await transporter.sendMail({
       from: `"SecureHub" <${process.env.GMAIL_USER}>`,
@@ -247,7 +244,6 @@ router.post('/login', async (req, res) => {
       `,
     });
 
-    console.log(`Login OTP sent to ${email}`);
 
     res.status(200).json({
       message: 'Verification code sent to email.',
@@ -265,18 +261,15 @@ router.post('/login', async (req, res) => {
 // 4. LOGIN STEP 2 - Verify OTP
 // -----------------------------------------------------------------------------
 router.post('/verify-otp', async (req, res) => {
-  const { email, otp } = req.body;
+  const { email, otp } = req.body ?? {};
+  if (!validEmail(email)) return res.status(400).json({ message: 'Email address is required.' });
 
   try {
-    const storedOtp = await redisClient.get(`otp:${email}`);
-
-    if (!storedOtp || storedOtp !== otp) {
+    if (!(await consumeOtp(redisClient, `otp:${email}`, otp))) {
       return res.status(401).json({
         message: 'Invalid or expired code challenge parameters.',
       });
     }
-
-    await redisClient.del(`otp:${email}`);
 
     const userResult = await pool.query(
       `
