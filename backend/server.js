@@ -15,6 +15,10 @@ const { Server } = require('socket.io');
 const authRouter = require('./auth');
 const { scoreBid, computeFeatures, MODEL } = require('./fraudDetection');
 const { categories, conditions } = require('../shared/auctionOptions.json');
+const { enqueueBidAnchor, listBidAnchors, loadBidLedgerConfig } = require('./bid-ledger/outbox');
+const { startBidAnchorWorker } = require('./bid-ledger/worker');
+
+const bidLedgerConfig = loadBidLedgerConfig();
 
 const app = express();
 const server = http.createServer(app); 
@@ -424,7 +428,15 @@ app.get('/api/auctions/:id', async (req, res) => {
     if (auctionResult.rows.length === 0) return res.status(404).json({ error: "Not found" });
 
     const topBid = await pool.query(`SELECT b.bid_amount, u.full_name FROM bids b JOIN users u ON u.user_id = b.bidder_id WHERE b.auction_id = $1 ORDER BY b.bid_amount DESC LIMIT 1`, [id]);
-    const history = await pool.query(`SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name FROM bids b JOIN users u ON u.user_id = b.bidder_id WHERE b.auction_id = $1 ORDER BY b.bid_time DESC LIMIT 5`, [id]);
+    const history = await pool.query(
+      `SELECT b.bid_id, b.bid_amount, b.bid_time, u.full_name AS bidder_name
+       FROM bids b
+       JOIN users u ON u.user_id = b.bidder_id
+       WHERE b.auction_id = $1
+       ORDER BY b.bid_id DESC
+       LIMIT 5`,
+      [id]
+    );
 
     const bidCountResult = await pool.query(
       `SELECT COUNT(*)::int AS count FROM bids WHERE auction_id = $1`,
@@ -440,6 +452,21 @@ app.get('/api/auctions/:id', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/auctions/:id/bid-anchors', async (req, res) => {
+  const auctionId = Number(req.params.id);
+  res.set('Cache-Control', 'private, no-store');
+  if (!Number.isInteger(auctionId) || auctionId < 1 || auctionId > 2147483647) {
+    return res.status(400).json({ message: "Invalid auction ID" });
+  }
+
+  try {
+    res.json(await listBidAnchors(pool, auctionId, req.session.userId));
+  } catch (error) {
+    console.error("Could not load bid receipts:", error.code || error.name);
+    res.status(500).json({ message: "Could not load bid receipts" });
   }
 });
 
@@ -543,17 +570,22 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
 
     const bidResult = await client.query(
       `INSERT INTO bids (auction_id, bidder_id, bid_amount, bid_time)
-       VALUES ($1, $2, $3, clock_timestamp()) RETURNING bid_id`,
+       VALUES ($1, $2, $3, clock_timestamp())
+       RETURNING bid_id, auction_id, bidder_id, bid_amount,
+                 to_char(bid_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS accepted_at`,
       [id, bidderId, bidAmount]
     );
 
+    const acceptedBid = bidResult.rows[0];
+    if (bidLedgerConfig) await enqueueBidAnchor(client, acceptedBid, bidLedgerConfig);
+
     await client.query(
       `UPDATE auctions SET current_price = $1 WHERE auction_id = $2`,
-      [bidAmount, id]
+      [acceptedBid.bid_amount, id]
     );
 
     const historyResult = await client.query(
-      `SELECT b.bid_amount, b.bid_time, u.full_name AS bidder_name, COUNT(*) OVER ()::int AS bid_count
+      `SELECT b.bid_id, b.bid_amount, b.bid_time, u.full_name AS bidder_name, COUNT(*) OVER ()::int AS bid_count
        FROM bids b
        JOIN users u ON u.user_id = b.bidder_id
        WHERE b.auction_id = $1
@@ -566,13 +598,13 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     const io = req.app.get('io');
     io.to(`auction:${id}`).emit('bidUpdate', {
       auction_id: Number(id),
-      current_price: bidAmount,
+      current_price: Number(acceptedBid.bid_amount),
       bidder_id: bidderId,
       highest_bidder: bidderResult.rows[0].full_name,
-      highest_bid: bidAmount,
+      highest_bid: Number(acceptedBid.bid_amount),
       bid_count: historyResult.rows[0].bid_count,
-      recent_bids: historyResult.rows.map(({ bid_amount, bid_time, bidder_name }) => ({
-        bid_amount, bid_time, bidder_name,
+      recent_bids: historyResult.rows.map(({ bid_id, bid_amount, bid_time, bidder_name }) => ({
+        bid_id, bid_amount, bid_time, bidder_name,
       })),
     });
 
@@ -582,7 +614,7 @@ app.post('/api/auctions/:id/bid', async (req, res) => {
     evaluateBid(io, {
       auctionId: Number(id),
       bidderId,
-      bidId: bidResult.rows[0].bid_id,
+      bidId: acceptedBid.bid_id,
     }).catch((error) => console.error("Fraud scoring failed:", error));
 
   } catch (err) {
@@ -1480,4 +1512,5 @@ app.post('/api/admin/fraud-alerts/:id/dismiss', async (req, res) => {
 });
 
 app.set('io', io);
+if (bidLedgerConfig) startBidAnchorWorker(pool, bidLedgerConfig);
 server.listen(5000, () => console.log("🚀 Server running on port 5000!"));
