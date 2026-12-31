@@ -1,53 +1,6 @@
 "use strict";
 
-const MODEL = {
-  features: [
-    "Bidder_Tendency",
-    "Bidding_Ratio",
-    "Successive_Outbidding",
-    "Last_Bidding",
-    "Auction_Bids",
-    "Starting_Price_Average",
-    "Early_Bidding",
-    "Winning_Ratio",
-    "Auction_Duration",
-  ],
-  scaler_mean: [
-    0.14241122584671667,
-    0.12763222058287274,
-    0.10403481012658228,
-    0.4652289728638247,
-    0.23204303934948708,
-    0.46968420854845844,
-    0.43443894922877613,
-    0.369074054425436,
-    4.6188686708860756,
-  ],
-  scaler_scale: [
-    0.19643686506210073,
-    0.13175059908552883,
-    0.28013675241580815,
-    0.3806685493594738,
-    0.25665244797267506,
-    0.48997780018662773,
-    0.3815842053237655,
-    0.43743047032473525,
-    2.458780439921359,
-  ],
-  coef: [
-    0.5280626378130601,  // Bidder_Tendency
-    0.11588491257600984, // Bidding_Ratio
-    3.7927876356992734,  // Successive_Outbidding
-    0.1892280901502875,  // Last_Bidding
-    -0.11422337459016156,// Auction_Bids
-    0.14377149470991732, // Starting_Price_Average
-    0.02389736716566386, // Early_Bidding
-    2.0986593196958423,  // Winning_Ratio
-    0.3363875976672472,  // Auction_Duration
-  ],
-  intercept: -5.446561135785152,
-  threshold: 0.65,
-};
+const MODEL = require("../machine-learning/shill_model.json");
 
 /**
  * Standard Sigmoid Activation Function
