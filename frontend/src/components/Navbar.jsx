@@ -45,7 +45,8 @@ function Navbar() {
             <Link
               to={item.path}
               className={
-                location.pathname === item.path ? "active" : ""
+                location.pathname === item.path ||
+                (location.pathname === "/" && item.path === "/browse-auction") ? "active" : ""
               }
             >
               {item.label}
