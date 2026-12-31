@@ -1,308 +1,469 @@
 .browse-page {
-  min-height: 100vh;
-background-color: #eceff1;
-display: flex;
-flex-direction: column;
-align-items: center;
-padding: 40px 30px;
-font-family: "Segoe UI", sans-serif;
+  --market-ink: #172c23;
+  --market-muted: #526257;
+  --market-green: #244a37;
+  --market-line: #dce2d8;
+  min-height: 70vh;
+  padding: clamp(1rem, 3vw, 2.5rem) clamp(1rem, 4vw, 3.5rem) clamp(3rem, 7vw, 6rem);
+  background: #f6f6ef;
+  color: var(--market-ink);
+  font-family: system-ui, sans-serif;
 }
 
-.browse-header {
-text-align: center;
-margin-bottom: 25px;
+.market-hero,
+.market-listings {
+  max-width: 78rem;
+  margin-inline: auto;
 }
 
-.browse-header h1 {
-color: #1e293b;
-font-size: 34px;
-margin-bottom: 8px;
+.market-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(22rem, 35vw, 30rem);
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: #12271e;
+  color: #fffdf3;
 }
 
-.browse-header p {
-color: #64748b;
-font-size: 15px;
-}
-.search-filter {
-width: 100%;
-max-width: 900px;
-display: flex;
-gap: 15px;
-margin-bottom: 30px;
+.market-hero-image,
+.market-hero::after {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 60%;
+  height: 100%;
+  z-index: -1;
 }
 
-.search-filter input,
-.search-filter select {
-padding: 14px;
-border: 1px solid #d1d5db;
-border-radius: 6px;
-font-size: 15px;
-font-family: inherit;
-transition: 0.2s;
-box-sizing: border-box;
-color: #1e293b;
-background-color: white;
+.market-hero-image {
+  object-fit: cover;
+  object-position: 57% center;
 }
 
-.search-filter input {
-flex: 2;
+.market-hero::after {
+  content: "";
+  background: linear-gradient(90deg, #12271e, rgba(18, 39, 30, 0.15) 42%, transparent 75%);
 }
 
-.search-filter select {
-flex: 1;
-cursor: pointer;
+.market-hero-copy {
+  max-width: 36rem;
+  padding: clamp(2rem, 6vw, 5.5rem);
 }
 
-.search-filter input:focus,
-.search-filter select:focus {
-outline: none;
-border-color: #1e293b;
-box-shadow: 0px 0px 4px rgba(30, 41, 59, 0.2);
+.market-hero h1,
+.market-section-heading h2,
+.market-state h3,
+.market-dialog h2 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  line-height: 1.08;
 }
 
-
-.auction-grid {
-width: 100%;
-max-width: 900px;
-display: grid;
-grid-template-columns: repeat(3, 1fr);
-gap: 25px;
+.market-hero h1 {
+  font-size: clamp(2.75rem, 6vw, 5.5rem);
+  letter-spacing: -0.055em;
 }
 
-.auction-card {
-background: white;
-padding: 20px;
-border-radius: 12px;
-box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.08);
-border-top: 5px solid #1e293b;
-display: flex;
-flex-direction: column;
+.market-hero p {
+  max-width: 24rem;
+  margin-top: 1rem;
+  color: #d4e0d5;
+  font-size: clamp(0.95rem, 1.5vw, 1.12rem);
+  line-height: 1.65;
 }
 
-/* 🆕 Wrapper so the watchlist star can sit absolutely-positioned on top of
-   the image without disturbing the image's own sizing/margin rules below. */
-.auction-card-media {
+.market-hero-actions,
+.market-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1.6rem;
+}
+
+.market-hero-actions a,
+.market-state button,
+.market-dialog-actions a,
+.market-dialog-actions button,
+.market-card-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.market-hero-actions a:first-child {
+  background: #eef1df;
+  color: #13261d;
+}
+
+.market-hero-actions a:first-child:hover {
+  background: #fffdf3;
+}
+
+.market-hero-actions a:last-child {
+  border-color: #8a9c8f;
+  color: #fffdf3;
+}
+
+.market-hero-actions a:last-child:hover {
+  background: #284739;
+}
+
+.market-listings {
+  margin-top: clamp(2rem, 5vw, 3.5rem);
+  scroll-margin-top: 1.25rem;
+}
+
+.market-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 1.15rem;
+}
+
+.market-section-heading h2 {
+  font-size: clamp(1.85rem, 3.5vw, 2.6rem);
+  letter-spacing: -0.035em;
+}
+
+.market-section-heading p,
+.market-state p {
+  color: var(--market-muted);
+  font-size: 0.9rem;
+}
+
+.market-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--market-line);
+  border-radius: 0.85rem;
+  background: #fff;
+}
+
+.market-filters label {
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.market-search {
   position: relative;
 }
 
-.auction-card img {
-width: 100%;
-max-height: 180px;
-object-fit: cover;
-border-radius: 8px;
-border: 1px solid #d1d5db;
-margin-bottom: 12px;
-}
-
-/* 🆕 Watchlist star toggle - sits top-left over the auction image. Uses its
-   own class (not Dashboard.css's .watchlist-toggle-btn) since plain CSS
-   files aren't scoped per-component; reusing that name here would let
-   whichever stylesheet loads second silently override the other page's
-   button styling. */
-.watchlist-star-btn {
+.market-search svg {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.92);
-  color: #cbd5e1;
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-  z-index: 2;
-  transition: transform 0.15s ease, color 0.15s ease;
+  inset: 50% auto auto 0.85rem;
+  transform: translateY(-50%);
+  color: var(--market-muted);
+  pointer-events: none;
 }
 
-.watchlist-star-btn:hover {
-  transform: scale(1.12);
-}
-
-.watchlist-star-btn.active {
-  color: #1e293b;
-}
-
-.watchlist-star-btn:disabled {
-  cursor: not-allowed;
-  color: #e2e8f0;
-  opacity: 0.7;
-}
-
-.watchlist-star-btn:disabled:hover {
-  transform: none;
-}
-
-.auction-card h3 {
-color: #1e293b;
-font-size: 17px;
-margin-bottom: 6px;
-}
-
-.auction-card h2 {
-color: #1e293b;
-font-size: 22px;
-margin-bottom: 8px;
-}
-
-.auction-card .status {
-align-self: flex-start;
-background-color: #eceff1;
-color: #1e293b;
-font-size: 12px;
-font-weight: 600;
-padding: 4px 10px;
-border-radius: 20px;
-margin-bottom: 12px;
-}
-
-.auction-card .dates {
-color: #94a3b8;
-font-size: 13px;
-margin-bottom: 16px;
-}
-
-.auction-card .dates p {
-margin: 2px 0;
-}
-
-.auction-card .dates strong {
-color: #64748b;
-}
-
-.auction-card button {
-background-color: #1e293b;
-color: white;
-border: none;
-padding: 14px;
-border-radius: 6px;
-font-size: 15px;
-font-weight: 600;
-cursor: pointer;
-margin-top: auto;
-transition: 0.2s;
-}
-
-.auction-card button:hover {
-background-color: #334155;
-}
-
-@media (max-width: 992px) {
-.auction-grid {
-grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-.search-filter {
-flex-direction: column;
-  }
-
-.auction-grid {
-grid-template-columns: 1fr;
-  }
-
-.browse-header h1 {
-font-size: 28px;
-  }
-}
-
-/* 🆕 "Please log in" prompt shown when a logged-out visitor clicks
-   View Auction, matching this page's navy/white palette. */
-.login-prompt-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 24px;
-  box-sizing: border-box;
-}
-
-.login-prompt-modal {
-  background: white;
-  border-radius: 12px;
-  padding: 30px;
-  max-width: 380px;
+.market-filters input,
+.market-filters select {
   width: 100%;
-  text-align: center;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
-  animation: login-prompt-pop 0.15s ease-out;
+  min-height: 2.85rem;
+  border: 1px solid var(--market-line);
+  border-radius: 0.45rem;
+  padding: 0 0.85rem;
+  background: #fafbf7;
+  color: var(--market-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 400;
 }
 
-@keyframes login-prompt-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.market-filters input {
+  padding-left: 2.45rem;
 }
 
-.login-prompt-modal h3 {
-  color: #1e293b;
-  margin-top: 0;
-  margin-bottom: 10px;
-  font-size: 20px;
+.market-filters input::placeholder {
+  color: var(--market-muted);
 }
 
-.login-prompt-modal p {
-  color: #64748b;
-  margin-bottom: 24px;
-  font-size: 14px;
+.market-filters select {
+  cursor: pointer;
+}
+
+.browse-page :is(a, button, input, select):focus-visible {
+  outline: 2px solid #4d775f;
+  outline-offset: 3px;
+}
+
+.market-hero a:focus-visible {
+  outline-color: #eef1df;
+}
+
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.85rem, 2vw, 1.4rem);
+  margin-top: 1.25rem;
+}
+
+.market-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--market-line);
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(23, 44, 35, 0.05);
+}
+
+.market-card-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: #edf0e8;
+}
+
+.market-card-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.market-card-image.auction-photo-empty {
+  display: grid;
+}
+
+.market-status,
+.market-watch {
+  position: absolute;
+  top: 0.75rem;
+}
+
+.market-status {
+  left: 0.75rem;
+  padding: 0.32rem 0.62rem;
+  border-radius: 0.35rem;
+  background: #f0f1ed;
+  color: #424d46;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.market-status--active {
+  background: #dceee0;
+  color: #205137;
+}
+
+.market-status--upcoming {
+  background: #f7e9cb;
+  color: #63470d;
+}
+
+.market-watch {
+  right: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--market-line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--market-green);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.market-watch[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.market-watch:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.market-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: clamp(0.8rem, 2vw, 1.25rem);
+  overflow-wrap: anywhere;
+}
+
+.market-specs {
+  color: var(--market-muted);
+  font-size: 0.8rem;
+}
+
+.market-specs:empty {
+  display: none;
+}
+
+.market-card h3 {
+  margin: 0.3rem 0 1rem;
+  font-size: 1.12rem;
+  line-height: 1.35;
+}
+
+.market-card-price {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: auto;
+}
+
+.market-card-price span,
+.market-card-date {
+  color: var(--market-muted);
+  font-size: 0.8rem;
+}
+
+.market-card-price strong {
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
+}
+
+.market-card-date {
+  margin: 0.7rem 0 1rem;
   line-height: 1.5;
 }
 
-.login-prompt-actions {
-  display: flex;
-  gap: 12px;
+.market-card-date svg {
+  vertical-align: -0.15em;
+  margin-right: 0.35rem;
 }
 
-.login-prompt-cancel,
-.login-prompt-confirm {
-  flex: 1;
-  padding: 12px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  border: none;
-  transition: 0.2s;
+.market-card-link {
+  justify-content: space-between;
+  border-color: var(--market-line);
+  background: #f5f8f3;
+  color: var(--market-green);
 }
 
-.login-prompt-cancel {
-  background: #f1f5f9;
-  color: #475569;
+.market-card-link:hover,
+.market-dialog-actions button:hover {
+  background: #e7efe6;
 }
 
-.login-prompt-cancel:hover {
-  background: #e2e8f0;
+.market-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding: clamp(2rem, 6vw, 4.25rem) 1rem;
+  border: 1px dashed #c9d3c8;
+  border-radius: 0.85rem;
+  background: #fbfcf8;
+  text-align: center;
 }
 
-.login-prompt-confirm {
-  background: #1e293b;
-  color: white;
+.market-state h3 {
+  font-size: clamp(1.35rem, 2.5vw, 1.7rem);
 }
 
-.login-prompt-confirm:hover {
-  background: #334155;
+.market-state-icon {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #e7efe6;
+  color: var(--market-green);
+  font-size: 1.4rem;
 }
 
-@media (max-width: 480px) {
-  .login-prompt-modal {
-    padding: 24px;
+.market-state button,
+.market-dialog-actions a {
+  background: var(--market-green);
+  color: #fff;
+}
+
+.market-state button:hover,
+.market-dialog-actions a:hover {
+  background: #163d2c;
+}
+
+.market-dialog {
+  width: min(calc(100% - 2rem), 25rem);
+  margin: auto;
+  padding: 1.75rem;
+  border: 1px solid var(--market-line);
+  border-radius: 0.9rem;
+  color: var(--market-ink);
+  box-shadow: 0 16px 60px rgba(20, 37, 29, 0.26);
+}
+
+.market-dialog::backdrop {
+  background: rgba(12, 25, 18, 0.6);
+}
+
+.market-dialog p {
+  margin-top: 0.65rem;
+  color: var(--market-muted);
+  line-height: 1.5;
+}
+
+.market-dialog-actions {
+  justify-content: flex-end;
+}
+
+.market-dialog-actions button {
+  border-color: var(--market-line);
+  background: #fafbf7;
+  color: var(--market-ink);
+}
+
+@media (max-width: 54rem) {
+  .market-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 40rem) {
+  .market-hero {
+    align-content: end;
+    min-height: 25rem;
   }
 
-  .login-prompt-actions {
-    flex-direction: column;
+  .market-hero-image,
+  .market-hero::after {
+    inset: 0 0 auto;
+    width: 100%;
+    height: 70%;
+  }
+
+  .market-hero::after {
+    background: linear-gradient(0deg, #12271e 6%, rgba(18, 39, 30, 0.2) 68%, transparent);
+  }
+
+  .market-hero-copy {
+    padding: 1.5rem;
+  }
+
+  .market-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .market-filters label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 33rem) {
+  .market-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
